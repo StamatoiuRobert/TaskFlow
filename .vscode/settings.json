@@ -1,0 +1,36 @@
+{
+  "files.exclude": {
+    "**/bin": false,
+    "**/obj": true,
+    "**/Properties": false,
+    "**/.vs": true,
+    "**/*.http": false,
+    "**/node_modules": true,
+    "**/dist": true,
+    "**/.DS_Store": true,
+    "**/Thumbs.db": true
+  },
+  "search.exclude": {
+    "**/bin": true,
+    "**/obj": true,
+    "**/node_modules": true,
+    "**/dist": true,
+    "**/package-lock.json": true,
+    "**/Migrations/*.Designer.cs": true
+  },
+  "files.watcherExclude": {
+    "**/bin/**": true,
+    "**/obj/**": true,
+    "**/node_modules/**": true
+  },
+  "explorer.fileNesting.enabled": true,
+  "explorer.fileNesting.patterns": {
+    "appsettings.json": "appsettings.*.json",
+    "*.cs": "${capture}.Designer.cs",
+    "package.json": "package-lock.json, tsconfig*.json, vite.config.*, eslint.config.*, .prettierrc*"
+  },
+  "dotnet.defaultSolution": "backend/Taskflow.slnx",
+  "terminal.integrated.fontFamily": "'CaskaydiaCove Nerd Font', monospace",
+  "editor.fontFamily": "'CaskaydiaCove Nerd Font', Consolas, 'Courier New', monospace",
+  "editor.fontLigatures": true
+}

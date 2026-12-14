@@ -1,0 +1,186 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
+using Api.Data;
+using Api.DTOs;
+using Api.DTOs.Mappings;
+using Api.Models;
+
+namespace Api.Controllers;
+
+[Authorize]
+[ApiController]
+[Route("api/tasks")]
+public class TaskItemController(AppDatabaseContext db): ControllerBase
+{
+    private int CurrentUserId =>
+        int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+    [HttpGet("{taskId:int}")]
+    public async Task<ActionResult<TaskItemResponse>> GetTaskById(int taskId, CancellationToken ct)
+    {
+        var taskItem = await db.Tasks
+                .AsNoTracking()
+                .FirstOrDefaultAsync(t => t.Id == taskId && t.OwnerId == CurrentUserId, ct);
+        if(taskItem is null) return NotFound();
+
+        return taskItem.ToResponse(
+            tagIds:     await LoadTagIds(taskItem.Id, ct),
+            commentIds: await LoadCommentIds(taskItem.Id, ct)
+        );
+    }
+
+    [HttpPost]
+    public async Task<ActionResult<TaskItemResponse>> CreateTaskItem(CreateTaskItemRequest req, CancellationToken ct)
+    {
+        // A task may only be put into one of the caller's own projects
+        if(req.ProjectId is not null &&
+           !await db.Projects.AnyAsync(p => p.Id == req.ProjectId && p.OwnerId == CurrentUserId, ct))
+            return NotFound("Project not found.");
+
+        var tagIds = req.TagIds?.Distinct().ToList() ?? [];
+        if(!await AllTagsExist(tagIds, ct))
+            return BadRequest("One or more tags do not exist.");
+
+        // Task + its tag links are saved together, or not at all
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        var taskItem = req.ToEntity(ownerId: CurrentUserId);
+        db.Tasks.Add(taskItem);
+        await db.SaveChangesAsync(ct);                       // taskItem.Id is filled in here
+
+        db.TaskItemTags.AddRange(tagIds.ToTagLinks(taskItem.Id));
+        await db.SaveChangesAsync(ct);
+
+        await transaction.CommitAsync(ct);
+
+        return CreatedAtAction(nameof(GetTaskById), new { taskId = taskItem.Id }, taskItem.ToResponse(tagIds: tagIds));
+    }
+
+    [HttpPut("{taskId:int}")]
+    public async Task<ActionResult<TaskItemResponse>> ReplaceTask(int taskId, ReplaceTaskItemRequest req, CancellationToken ct)
+    {
+        var taskItem = await db.Tasks
+                .FirstOrDefaultAsync(t => t.Id == taskId && t.OwnerId == CurrentUserId, ct);
+        if(taskItem is null) return NotFound();
+
+        var tagIds = req.TagIds.Distinct().ToList();
+        if(!await AllTagsExist(tagIds, ct))
+            return BadRequest("One or more tags do not exist.");
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        req.ApplyTo(taskItem);
+        await db.SaveChangesAsync(ct);
+
+        // PUT replaces the whole tag set: drop the old links, insert the new ones
+        await db.TaskItemTags
+                .Where(link => link.TaskItemId == taskItem.Id)
+                .ExecuteDeleteAsync(ct);
+        db.TaskItemTags.AddRange(tagIds.ToTagLinks(taskItem.Id));
+        await db.SaveChangesAsync(ct);
+
+        await transaction.CommitAsync(ct);
+
+        return taskItem.ToResponse(
+            tagIds:     tagIds,
+            commentIds: await LoadCommentIds(taskItem.Id, ct)
+        );
+    }
+
+    [HttpPatch("{taskId:int}/status")]
+    public async Task<ActionResult<TaskItemResponse>> PatchTaskStatus(int taskId, UpdateTaskItemStatusRequest req, CancellationToken ct)
+    {
+        var taskItem = await db.Tasks
+                .FirstOrDefaultAsync(t => t.Id == taskId && t.OwnerId == CurrentUserId, ct);
+        if(taskItem is null) return NotFound();
+
+        req.ApplyTo(taskItem);
+        await db.SaveChangesAsync(ct);
+
+        return taskItem.ToResponse(
+            tagIds:     await LoadTagIds(taskItem.Id, ct),
+            commentIds: await LoadCommentIds(taskItem.Id, ct)
+        );
+    }
+
+    [HttpDelete("{taskId:int}")]
+    public async Task<ActionResult> DeleteTask(int taskId, CancellationToken ct)
+    {
+        var deleted = await db.Tasks
+                .Where(t => t.Id == taskId && t.OwnerId == CurrentUserId)
+                .ExecuteDeleteAsync(ct);
+        if(deleted == 0) return NotFound();
+        return NoContent();
+    }
+
+    [HttpPost("{taskId:int}/tags/{tagId:int}")]
+    public async Task<ActionResult> AttachTagAtTask(int taskId, int tagId, CancellationToken ct)
+    {
+        var task = await db.Tasks
+                    .FirstOrDefaultAsync(t => t.Id == taskId && 
+                                         t.OwnerId == CurrentUserId, ct);
+        var tag = await db.Tags
+                    .FirstOrDefaultAsync(t => t.Id == tagId, ct);
+        
+        if(task is null)
+            return NotFound();
+        if(tag is null)
+            return NotFound();
+
+        if(await db.TaskItemTags.AnyAsync(
+            link => link.TagId == tagId && link.TaskItemId == taskId, ct
+        ))
+        {
+            return NoContent();
+        }
+        db.TaskItemTags.Add(
+            new TaskItemTag {TaskItemId = taskId, TagId = tagId}
+        );
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    [HttpDelete("{taskId:int}/tags/{tagId:int}")]
+    public async Task<ActionResult> DetachTagAtTask(int taskId, int tagId, CancellationToken ct)
+    {
+        var task = await db.Tasks
+                    .FirstOrDefaultAsync(t => t.Id == taskId &&
+                                         t.OwnerId == CurrentUserId, ct);
+        var tag = await db.Tags
+                    .FirstOrDefaultAsync(t => t.Id == tagId, ct);
+        
+        if(task is null || tag is null)
+        {
+            return NotFound();
+        }
+
+        var deleted = await db.TaskItemTags
+                        .Where(link => link.TagId == tagId && link.TaskItemId == taskId)
+                        .ExecuteDeleteAsync(ct);
+        if(deleted == 0)
+            return NotFound();
+        return NoContent();
+    } 
+
+
+    // ── helpers ─────────────────────────────────────────────
+
+    private Task<List<int>> LoadTagIds(int taskId, CancellationToken ct) =>
+        db.TaskItemTags
+          .Where(link => link.TaskItemId == taskId)
+          .Select(link => link.TagId)
+          .ToListAsync(ct);
+
+    private Task<List<int>> LoadCommentIds(int taskId, CancellationToken ct) =>
+        db.Comments
+          .Where(c => c.TaskItemId == taskId)
+          .Select(c => c.Id)
+          .ToListAsync(ct);
+
+    // Unknown tag ids would otherwise fail on the foreign key as a 500
+    private async Task<bool> AllTagsExist(List<int> distinctTagIds, CancellationToken ct) =>
+        distinctTagIds.Count == 0 ||
+        await db.Tags.CountAsync(t => distinctTagIds.Contains(t.Id), ct) == distinctTagIds.Count;
+}
