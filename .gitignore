@@ -1,13 +1,15 @@
 # .NET
-bin/
-obj/
-.vs/
-*.user
+**/bin/
+**/obj/
+**/.vs/
+**/.vscode/
+**/*.user
 
 # Node
-node_modules/
-dist/
+**/node_modules/
+**/dist/
+**/package*.json
 
 # OS
-.DS_Store
-Thumbs.db
+**/.DS_Store
+**/Thumbs.db
