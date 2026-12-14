@@ -12,12 +12,27 @@ namespace Api.Controllers;
 
 [Authorize]
 [ApiController]
-[Route("/api/tasks/{taskId:int}/tags")]
-public class TagController(int taskId, AppDatabaseContext db): ControllerBase
+[Route("/api/tags")]
+public class TagController(AppDatabaseContext db): ControllerBase
 {
     private int CurrentUserId =>
         int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     
-    
+    [HttpGet]
+    public async Task<ActionResult<List<TagResponse>>> GetAllTags(CancellationToken ct)
+    {
+        return await db.Tags
+                    .Select(tag => tag.ToResponse())
+                    .ToListAsync(ct);
+    }
+
+    [HttpPost]
+    public async Task<ActionResult<TagResponse>> CreateTag(CreateTagRequest req, CancellationToken ct)
+    {
+        var tag = req.ToEntity();
+        db.Tags.Add(tag);
+        await db.SaveChangesAsync(ct);
+        return StatusCode(StatusCodes.Status201Created, tag.ToResponse());
+    }
 
 }

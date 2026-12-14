@@ -6,6 +6,7 @@ using Api.Data;
 using Api.DTOs;
 using Api.DTOs.Mappings;
 using Api.Models;
+using System.IO.Compression;
 
 namespace Api.Controllers;
 
@@ -164,6 +165,20 @@ public class TaskItemController(AppDatabaseContext db): ControllerBase
         return NoContent();
     } 
 
+    [HttpPost("{taskId:int}/comments")]
+    public async Task<ActionResult<CommentResponse>> AttachCommentToTask(int taskId, CreateCommentRequest req, CancellationToken ct)
+    {
+        var task = await db.Tasks
+                        .FirstOrDefaultAsync(t => t.Id == taskId &&
+                                             t.OwnerId == CurrentUserId,
+                                             ct);
+        if(task is null)
+            return NotFound();
+        var comment = req.ToEntity(taskItemId: task.Id, authorId: CurrentUserId);
+        db.Comments.Add(comment);
+        await db.SaveChangesAsync(ct);
+        return StatusCode(StatusCodes.Status201Created, comment.ToResponse());
+    }
 
     // ── helpers ─────────────────────────────────────────────
 

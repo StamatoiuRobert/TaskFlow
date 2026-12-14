@@ -4,11 +4,11 @@ namespace Api.DTOs;
 
 // TaskItemId comes from the route, AuthorId from the logged-in user: neither is sent by the client.
 public record CreateCommentRequest(
-    [Required, MaxLength(4000)] string Text
+    [Required, MaxLength(4000), RegularExpression(@".*\S.*")] string Text
 );
 
 public record UpdateCommentRequest(
-    [Required, MaxLength(4000)] string Text
+    [Required, MaxLength(4000), RegularExpression(@".*\S.*")] string Text
 );
 
 public record CommentResponse(
