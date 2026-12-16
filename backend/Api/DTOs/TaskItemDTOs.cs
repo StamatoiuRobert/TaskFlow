@@ -23,7 +23,7 @@ public record UpdateTaskItemStatusRequest(
 
 // PUT /api/tasks/{id}: replaces every editable field.
 // Description null → empty; DueDate null → no due date; TagIds replaces the whole tag set ([] removes all).
-public record ReplaceTaskItemRequest(
+public record UpdateTaskItemRequest(
     [Required, MaxLength(128)] string Name,
     [MaxLength(10000)] string? Description,
     [Required] TaskItemStatus? Status,

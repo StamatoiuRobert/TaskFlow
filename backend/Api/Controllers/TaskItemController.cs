@@ -60,7 +60,7 @@ public class TaskItemController(AppDatabaseContext db): ControllerBase
     }
 
     [HttpPut("{taskId:int}")]
-    public async Task<ActionResult<TaskItemResponse>> ReplaceTask(int taskId, ReplaceTaskItemRequest req, CancellationToken ct)
+    public async Task<ActionResult<TaskItemResponse>> ReplaceTask(int taskId, UpdateTaskItemRequest req, CancellationToken ct)
     {
         var taskItem = await db.Tasks
                 .FirstOrDefaultAsync(t => t.Id == taskId && t.OwnerId == CurrentUserId, ct);

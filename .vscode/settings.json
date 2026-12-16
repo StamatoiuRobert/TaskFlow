@@ -8,7 +8,8 @@
     "**/node_modules": true,
     "**/dist": true,
     "**/.DS_Store": true,
-    "**/Thumbs.db": true
+    "**/Thumbs.db": true,
+    "**/.claude": true
   },
   "search.exclude": {
     "**/bin": true,

@@ -30,7 +30,7 @@ public static class TaskItemMappings
     }
 
     // PUT: every editable field is replaced. TagIds are not applied here: the controller replaces the links.
-    public static void ApplyTo(this ReplaceTaskItemRequest r, TaskItem t)
+    public static void ApplyTo(this UpdateTaskItemRequest r, TaskItem t)
     {
         t.Name = r.Name.Trim();
         t.Description = r.Description?.Trim() ?? string.Empty;
