@@ -6,7 +6,6 @@ using Api.Data;
 using Api.DTOs;
 using Api.DTOs.Mappings;
 using Api.Models;
-using System.IO.Compression;
 
 namespace Api.Controllers;
 

@@ -47,9 +47,23 @@ public partial class Program
 
         builder.Services.AddAuthorization();
 
+        // ── CORS: let the Vite frontend call this API ──────────────
+        // Origins come from config (Cors:AllowedOrigins); defaults to the Vite dev server.
+        var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+            ?? ["http://localhost:5173"];
+
+        builder.Services.AddCors(options =>
+        {
+            options.AddPolicy("Frontend", policy =>
+                policy.WithOrigins(allowedOrigins)
+                      .AllowAnyHeader()    // Content-Type: application/json, Authorization: Bearer ...
+                      .AllowAnyMethod());  // GET, POST, PUT, PATCH, DELETE
+        });
+
         var app = builder.Build();
 
         // ── Pipeline: order matters ────────────────────────────────
+        app.UseCors("Frontend");   // before auth, so preflight OPTIONS requests aren't rejected
         app.UseAuthentication();   // token → User
         app.UseAuthorization();    // [Authorize] → 401 if no valid User
         app.MapControllers();
