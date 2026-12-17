@@ -13,8 +13,7 @@ export default defineConfig({
   plugins: [react(), babel({ presets: [reactCompilerPreset()] }), tailwindcss()],
   resolve: {
     alias: {
-      '@': path.resolve(import.meta.dirname, './src'),
-      "@types": path.resolve(import.meta.dirname, './src/types'),
+      '@': path.resolve(import.meta.dirname, './src')
     },
   },
 })
