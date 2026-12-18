@@ -45,15 +45,19 @@ public class ProjectsController(AppDatabaseContext db) : ControllerBase
     [HttpPost]
     public async Task<ActionResult<ProjectResponse>> CreateProject(CreateProjectRequest req, CancellationToken ct)
     {
+        if (await db.Projects.AnyAsync(p => p.OwnerId == CurrentUserId && p.Name == req.Name.Trim(), ct))
+            return Conflict("You already have a project with this name.");
         var project = req.ToEntity(CurrentUserId);
         await db.Projects.AddAsync(project, ct);
         await db.SaveChangesAsync(ct);
-        return CreatedAtAction(nameof(GetProjectById), new {project.Id}, project.ToResponse());
+        return CreatedAtAction(nameof(GetProjectById), new {ProjectId = project.Id}, project.ToResponse());
     }
 
     [HttpPut("{ProjectId:int}")]
     public async Task<ActionResult<ProjectResponse>> ReplaceProject(int ProjectId, PutProjectRequest req, CancellationToken ct)
     {
+        if (await db.Projects.AnyAsync(p => p.OwnerId == CurrentUserId && p.Name == req.Name.Trim() && p.Id != ProjectId, ct))
+            return Conflict("You already have a project with this name.");
         var project = await db.Projects
                 .AsTracking()
                 .FirstOrDefaultAsync(project => project.Id == ProjectId && project.OwnerId == CurrentUserId, ct);

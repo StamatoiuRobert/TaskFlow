@@ -29,7 +29,7 @@ public class TaskItemConfigs : IEntityTypeConfiguration<TaskItem>
         e.HasOne<User>()
         .WithMany()
         .HasForeignKey(t => t.OwnerId)
-        .OnDelete(DeleteBehavior.Restrict);
+        .OnDelete(DeleteBehavior.Cascade);
 
         // Many-to-many with Tag is configured in TaskItemTagConfigs
 

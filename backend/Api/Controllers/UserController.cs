@@ -22,12 +22,10 @@ public class UserController(AppDatabaseContext db): ControllerBase
     public async Task<ActionResult> DeleteUserAccount(CancellationToken ct)
     {
         var deleted = await db.Users
-                        .AsTracking()
                         .Where(u => u.Id == CurrentUserId)
                         .ExecuteDeleteAsync(ct);
         if(deleted != 1)
             return NotFound();
-        await db.SaveChangesAsync(ct);
         return NoContent();
     }
 
@@ -39,6 +37,13 @@ public class UserController(AppDatabaseContext db): ControllerBase
                         .FirstOrDefaultAsync(u => u.Id == CurrentUserId, ct);
         if(user is null)
             return NotFound();
+        if( req.Email is not null &&
+            await db.Users.AnyAsync(
+                u => u.Email == req.Email.Trim().ToLowerInvariant() &&
+                u.Id != CurrentUserId, ct
+            )
+        )
+            return Conflict("An account with this email already exists");
         req.ApplyTo(user);
         await db.SaveChangesAsync(ct);
         return user.ToResponse();

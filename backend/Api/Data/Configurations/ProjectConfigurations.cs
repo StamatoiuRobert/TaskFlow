@@ -11,7 +11,7 @@ public class ProjectConfigs: IEntityTypeConfiguration<Project>
         e.ToTable("projects");
 
         e.Property(p => p.Name).IsRequired().HasMaxLength(64);
-        e.HasIndex(p => p.Name).IsUnique();
+        e.HasIndex(p => new { p.OwnerId, p.Name }).IsUnique();
         e.Property(p => p.Description).HasMaxLength(10000);
         e.Property(p => p.Color).HasMaxLength(7);
 

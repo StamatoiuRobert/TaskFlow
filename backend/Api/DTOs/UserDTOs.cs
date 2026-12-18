@@ -6,13 +6,13 @@ namespace Api.DTOs;
 public record CreateUserRequest(
     [Required, MinLength(7)] string Password,
     [Required, EmailAddress, MaxLength(64)] string Email,
-    [Required, MaxLength(200)] string FullName
+    [Required, MaxLength(100)] string FullName
 );
 
 public record UpdateUserRequest(
-    [MaxLength(200)] string? FullName = null,
+    [MaxLength(100)] string? FullName = null,
     [MinLength(7)] string? Password = null,
-    [EmailAddress] string? Email = null
+    [EmailAddress, MaxLength(64)] string? Email = null
 );
 
 public record LoginRequest(

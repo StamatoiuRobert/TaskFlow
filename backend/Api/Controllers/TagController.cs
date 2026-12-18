@@ -29,6 +29,8 @@ public class TagController(AppDatabaseContext db): ControllerBase
     [HttpPost]
     public async Task<ActionResult<TagResponse>> CreateTag(CreateTagRequest req, CancellationToken ct)
     {
+        if(await db.Tags.AnyAsync(t => t.Name == req.Name))
+            return Conflict("tag with this name already exists");
         var tag = req.ToEntity();
         db.Tags.Add(tag);
         await db.SaveChangesAsync(ct);

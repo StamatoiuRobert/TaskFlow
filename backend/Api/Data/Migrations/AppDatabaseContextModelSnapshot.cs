@@ -16,13 +16,13 @@ partial class AppDatabaseContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261211095832_NullableTaskProjectId";
+    public override string LastMigrationId => "20261218104920_OwnerCascadeAndProjectNamePerOwner";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -111,12 +111,9 @@ partial class AppDatabaseContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_projects");
 
-                b.HasIndex("Name")
+                b.HasIndex("OwnerId", "Name")
                     .IsUnique()
-                    .HasDatabaseName("ix_projects_name");
-
-                b.HasIndex("OwnerId")
-                    .HasDatabaseName("ix_projects_owner_id");
+                    .HasDatabaseName("ix_projects_owner_id_name");
 
                 b.ToTable("projects", t =>
                     {
@@ -314,7 +311,7 @@ partial class AppDatabaseContextModelSnapshot : ModelSnapshot
                 b.HasOne("Api.Models.User", null)
                     .WithMany()
                     .HasForeignKey("OwnerId")
-                    .OnDelete(DeleteBehavior.Restrict)
+                    .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_task_items_users_owner_id");
 
