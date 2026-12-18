@@ -179,6 +179,40 @@ public class TaskItemController(AppDatabaseContext db): ControllerBase
         return StatusCode(StatusCodes.Status201Created, comment.ToResponse());
     }
 
+    [HttpGet("{taskId:int}/tags")]
+    public async Task<ActionResult<List<TagResponse>>> GetTaskTags(int taskId, CancellationToken ct)
+    {
+        if((await db.Tasks.FirstOrDefaultAsync(t => t.Id == taskId, ct))?.OwnerId != CurrentUserId)
+            return NotFound();
+        
+        var tagIds = await LoadTagIds(taskId, ct);
+
+        var tags = await db.Tags
+            .Where(t => tagIds.Contains(t.Id))
+            .ToListAsync(ct);
+
+        return tags.Select(t => t.ToResponse())
+                   .OrderBy(t => t.Name)
+                   .ToList();
+    }
+
+    [HttpGet("{taskId:int}/comments")]
+    public async Task<ActionResult<List<CommentResponse>>> GetTaskComments(int taskId, CancellationToken ct)
+    {
+        if((await db.Tasks.FirstOrDefaultAsync(t => t.Id == taskId, ct))?.OwnerId != CurrentUserId)
+            return NotFound();
+        
+        var commentIds = await LoadCommentIds(taskId, ct);
+
+        var comments = await db.Comments
+            .Where(c => commentIds.Contains(c.Id))
+            .ToListAsync(ct);
+        
+        return comments.Select(c => c.ToResponse())
+                       .OrderBy(c => c.CreatedAt)
+                       .ToList();
+    }
+
     // ── helpers ─────────────────────────────────────────────
 
     private Task<List<int>> LoadTagIds(int taskId, CancellationToken ct) =>
