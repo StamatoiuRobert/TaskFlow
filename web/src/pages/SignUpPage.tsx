@@ -1,6 +1,14 @@
 import { registerUser } from "@/api/userApis";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardFooter,
+    CardHeader,
+    CardTitle
+} from "@/components/ui/card"
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
@@ -29,15 +37,33 @@ export default function SignUpPage(){
             setSubmitting(false);
         }
     }
+    function form(){
+        return (
+            <form onSubmit={handleSubmit}>
+                <Input type="text" placeholder="Enter your name..." autoComplete="name" value={fullname} onChange={e => SetFullname(e.target.value)} required />
+                <Input type="email" placeholder="Enter your email..." value={email} onChange={e => setEmail(e.target.value)} required />
+                <Input type="password" placeholder="Create a string password..." value={password} onChange={e => setPassword(e.target.value)} required />
+                {error && <p className="text-destructive">{error}</p>}
+                <Button type="submit" isDisabled={submitting}>Sign Up</Button>
+            </form>
+        )
+    }
 
     return (
-        <form onSubmit={handleSubmit}>
-            <Input type="text" autoComplete="name" value={fullname} onChange={e => SetFullname(e.target.value)} required />
-            <Input type="email" value={email} onChange={e => setEmail(e.target.value)} required />
-            <Input type="password" value={password} onChange={e => setPassword(e.target.value)} required />
-            {error && <p className="text-destructive">{error}</p>}
-            <Button type="submit" isDisabled={submitting}>Sign Up</Button>
-            <Link to="/sign-in">Already have an account? Sign In!</Link>
-        </form>
+        <main className="flex justify-center items-center">
+            <Card className="max-w-md">
+                <CardHeader>
+                    <CardTitle>Sign Up Form</CardTitle>
+                    <CardDescription>Create a TaskFlow account!</CardDescription>
+                </CardHeader>
+                <CardContent>{form()}</CardContent>
+                <CardFooter>
+                    Already have an account?
+                    <Link to="/sign-in" className="text-blue-500 hover:text-blue-700 underline hover:underline cursor-pointer">
+                        Sign in today!
+                    </Link>
+                </CardFooter>
+            </Card>
+        </main>
     );
 }

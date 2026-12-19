@@ -62,6 +62,25 @@ public partial class Program
 
         var app = builder.Build();
 
+        // === Database Check ========================================
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider
+                          .GetRequiredService<AppDatabaseContext>();
+            try
+            {
+                bool connected = db.Database.CanConnect();
+                if (connected)
+                    Console.WriteLine("[startup] [info] Can connect to database");
+                else
+                    Console.WriteLine("[startup] [error] Cannot connect to database");
+            }
+            catch (Exception err)
+            {
+                Console.WriteLine($"An error occurred:\n\t{err.Message}");
+            }
+        }
+
         // ── Pipeline: order matters ────────────────────────────────
         app.UseCors("Frontend");   // before auth, so preflight OPTIONS requests aren't rejected
         app.UseAuthentication();   // token → User
