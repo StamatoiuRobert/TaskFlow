@@ -4,6 +4,7 @@ import HomePage from '@/pages/HomePage'
 import NotFoundPage from '@/pages/NotFoundPage'
 import SignInPage from '@/pages/SignInPage'
 import SignUpPage from '@/pages/SignUpPage'
+import { requireAuth } from '@/lib/auth'
 
 export const router = createBrowserRouter([
   { path: '/sign-in', element: <SignInPage /> },
@@ -11,6 +12,7 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: <AppLayout />,
+    loader: requireAuth,   // every child route requires a valid token
     children: [
       { index: true, element: <HomePage /> },
       { path: '*', element: <NotFoundPage /> },

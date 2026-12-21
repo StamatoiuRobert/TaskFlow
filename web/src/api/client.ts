@@ -66,9 +66,14 @@ export async function sendHTTPRequest<T>(path: string, options: RequestInit = {}
         },
     });
 
-    if (response.status === 401) {
+    // Only treat a 401 as "session expired" if we actually sent a token. A 401 without one
+    // (e.g. wrong password on /auth/login) must reach the caller so the form can show it;
+    // redirecting there would reload the page and wipe the error message.
+    if (response.status === 401 && token) {
         localStorage.removeItem("token");   // token is expired or invalid
-        // optionally send the user to the login page: window.location.href = "/login";
+        if (window.location.pathname !== "/sign-in") {
+            window.location.href = "/sign-in";
+        }
     }
     if (!response.ok){
         const text = await response.text();
