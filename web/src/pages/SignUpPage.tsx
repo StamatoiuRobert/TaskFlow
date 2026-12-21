@@ -112,8 +112,8 @@ export default function SignUpPage(){
     }
 
     return (
-        <main className="flex justify-center items-center">
-            <Card className="min-w-sm max-w-lg">
+        <main className="flex justify-center items-center min-h-full">
+            <Card className="min-w-3xl max-w-3xl min-h-full">
                 <CardHeader>
                     <CardTitle>Sign Up Form</CardTitle>
                     <CardDescription>Create a TaskFlow account!</CardDescription>

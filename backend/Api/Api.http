@@ -1,0 +1,469 @@
+# TaskFlow API: test run covering every endpoint.
+#
+# Works with the VS Code "REST Client" extension (humao.rest-client), Visual Studio and Rider.
+# Run the requests TOP TO BOTTOM: later ones reuse the token and ids captured by earlier ones
+# (# @name ... + {{name.response.body.$.field}}).
+# Each request's comment says the status code you should get.
+#
+# The run creates its own user and deletes it in the last request, so it cleans up after itself.
+# If it stops halfway, change @email below before running again.
+#
+# Same requests are available interactively at http://localhost:5017/swagger
+# (call login, click "Authorize", paste the token).
+
+@baseUrl = http://localhost:5017
+@email = api-test-user@example.com
+@password = TestPassword123
+
+###############################################################################
+# AUTH
+###############################################################################
+
+### Register: 200 + UserResponse  (409 if @email already exists)
+# @name register
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "API Test User",
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### Register same email again: 409 "A user with this email already exists."
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Duplicate",
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### Register with invalid data: 400, errors for Email, Password (min 7) and FullName
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "",
+  "email": "not-an-email",
+  "password": "short"
+}
+
+### Login with wrong password: 401 "Invalid email or password"
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "wrong-password"
+}
+
+### Login: 200 + { token }
+# @name login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+@token = {{login.response.body.$.token}}
+
+### Protected endpoint without a token: 401
+GET {{baseUrl}}/api/projects
+
+### Protected endpoint with a garbage token: 401
+GET {{baseUrl}}/api/projects
+Authorization: Bearer not.a.real.token
+
+###############################################################################
+# PROJECTS
+###############################################################################
+
+### Create project: 201 + ProjectResponse, Location header points to GET /api/projects/{id}
+# @name createProject
+POST {{baseUrl}}/api/projects
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Test project {{$randomInt 1000 9999}}",
+  "description": "Created by Api.http",
+  "color": "#1a2b3c"
+}
+
+@projectId = {{createProject.response.body.$.id}}
+
+### Create project with the same name: 409 "You already have a project with this name."
+POST {{baseUrl}}/api/projects
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "{{createProject.response.body.$.name}}"
+}
+
+### Create project with invalid color and no name: 400, errors for Name and Color
+POST {{baseUrl}}/api/projects
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "color": "red"
+}
+
+### Get my projects: 200 + list containing the project above
+GET {{baseUrl}}/api/projects
+Authorization: Bearer {{token}}
+
+### Get project by id: 200 + ProjectResponse
+GET {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{token}}
+
+### Get project that doesn't exist (or isn't mine): 404
+GET {{baseUrl}}/api/projects/999999999
+Authorization: Bearer {{token}}
+
+### Replace project (PUT): 200 + updated ProjectResponse
+PUT {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Renamed project {{$randomInt 1000 9999}}",
+  "description": "Updated by Api.http",
+  "color": "#fff"
+}
+
+### Replace project with a missing field: 400 (PUT requires name, description and color)
+PUT {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Only a name"
+}
+
+### Replace project that doesn't exist: 404
+PUT {{baseUrl}}/api/projects/999999999
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Nope {{$randomInt 1000 9999}}",
+  "description": "",
+  "color": "#000"
+}
+
+###############################################################################
+# TAGS  (tag names are unique across all users)
+###############################################################################
+
+### Create tag: 201 + TagResponse
+# @name createTag
+POST {{baseUrl}}/api/tags
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "tag-{{$randomInt 10000 99999}}",
+  "color": "#f00"
+}
+
+@tagId = {{createTag.response.body.$.id}}
+
+### Create a second tag: 201 (used by the PUT task test)
+# @name createTag2
+POST {{baseUrl}}/api/tags
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "tag-{{$randomInt 10000 99999}}"
+}
+
+@tagId2 = {{createTag2.response.body.$.id}}
+
+### Create tag with an existing name: 409 "tag with this name already exists"
+POST {{baseUrl}}/api/tags
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "{{createTag.response.body.$.name}}"
+}
+
+### Create tag with name too long (> 32) and bad color: 400
+POST {{baseUrl}}/api/tags
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "this-tag-name-is-definitely-longer-than-32-characters",
+  "color": "#zzzzzz"
+}
+
+### Get all tags: 200 + list containing both tags above
+GET {{baseUrl}}/api/tags
+Authorization: Bearer {{token}}
+
+###############################################################################
+# TASKS   status: 0 Todo, 1 InProgress, 2 Done   priority: 0 Low, 1 Medium, 2 High
+###############################################################################
+
+### Create task in the project with a tag: 201 + TaskItemResponse (tagIds = [tagId])
+# @name createTask
+POST {{baseUrl}}/api/tasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Test task",
+  "description": "Created by Api.http",
+  "status": 0,
+  "priority": 2,
+  "dueDate": "2027-01-31T12:00:00Z",
+  "projectId": {{projectId}},
+  "tagIds": [{{tagId}}]
+}
+
+@taskId = {{createTask.response.body.$.id}}
+
+### Create task without a project, using defaults: 201 (status 0, priority 1, projectId null)
+# @name createLooseTask
+POST {{baseUrl}}/api/tasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Task without project"
+}
+
+### Create task in a project that doesn't exist: 404 "Project not found."
+POST {{baseUrl}}/api/tasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Orphan",
+  "projectId": 999999999
+}
+
+### Create task with a tag that doesn't exist: 400 "One or more tags do not exist."
+POST {{baseUrl}}/api/tasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Bad tags",
+  "tagIds": [999999999]
+}
+
+### Create task without a name: 400
+POST {{baseUrl}}/api/tasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "description": "no name"
+}
+
+### Get task by id: 200 + TaskItemResponse
+GET {{baseUrl}}/api/tasks/{{taskId}}
+Authorization: Bearer {{token}}
+
+### Get task that doesn't exist: 404
+GET {{baseUrl}}/api/tasks/999999999
+Authorization: Bearer {{token}}
+
+### Replace task (PUT): 200, tagIds becomes [tagId2]
+PUT {{baseUrl}}/api/tasks/{{taskId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Test task (edited)",
+  "description": "Edited by Api.http",
+  "status": 1,
+  "priority": 0,
+  "dueDate": null,
+  "tagIds": [{{tagId2}}]
+}
+
+### Replace task with missing required fields: 400 (status, priority, tagIds are required)
+PUT {{baseUrl}}/api/tasks/{{taskId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Missing fields"
+}
+
+### Change status (PATCH): 200, status = 2
+PATCH {{baseUrl}}/api/tasks/{{taskId}}/status
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "status": 2
+}
+
+### Change status with an empty body: 400 (status is required)
+PATCH {{baseUrl}}/api/tasks/{{taskId}}/status
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+###############################################################################
+# TASK TAGS
+###############################################################################
+
+### Attach tag to task: 204
+POST {{baseUrl}}/api/tasks/{{taskId}}/tags/{{tagId}}
+Authorization: Bearer {{token}}
+
+### Attach the same tag again: 204 (idempotent)
+POST {{baseUrl}}/api/tasks/{{taskId}}/tags/{{tagId}}
+Authorization: Bearer {{token}}
+
+### Attach a tag that doesn't exist: 404
+POST {{baseUrl}}/api/tasks/{{taskId}}/tags/999999999
+Authorization: Bearer {{token}}
+
+### Get task tags: 200 + [tag, tag2]
+GET {{baseUrl}}/api/tasks/{{taskId}}/tags
+Authorization: Bearer {{token}}
+
+### Detach tag from task: 204
+DELETE {{baseUrl}}/api/tasks/{{taskId}}/tags/{{tagId}}
+Authorization: Bearer {{token}}
+
+### Detach it again (no longer attached): 404
+DELETE {{baseUrl}}/api/tasks/{{taskId}}/tags/{{tagId}}
+Authorization: Bearer {{token}}
+
+###############################################################################
+# TASK COMMENTS
+###############################################################################
+
+### Add comment: 201 + CommentResponse
+POST {{baseUrl}}/api/tasks/{{taskId}}/comments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "text": "First comment from Api.http"
+}
+
+### Add a whitespace-only comment: 400 (text must contain a non-space character)
+POST {{baseUrl}}/api/tasks/{{taskId}}/comments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "text": "   "
+}
+
+### Add comment to a task that doesn't exist: 404
+POST {{baseUrl}}/api/tasks/999999999/comments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "text": "Nobody home"
+}
+
+### Get task comments: 200 + list with the comment above
+GET {{baseUrl}}/api/tasks/{{taskId}}/comments
+Authorization: Bearer {{token}}
+
+###############################################################################
+# PROJECT TASKS (with filters)
+###############################################################################
+
+### All tasks in project: 200 + [the test task]
+GET {{baseUrl}}/api/projects/{{projectId}}/tasks
+Authorization: Bearer {{token}}
+
+### Filter status=2 (Done): 200 + [the test task]
+GET {{baseUrl}}/api/projects/{{projectId}}/tasks?status=2
+Authorization: Bearer {{token}}
+
+### Filter status=0 (Todo): 200 + []
+GET {{baseUrl}}/api/projects/{{projectId}}/tasks?status=0
+Authorization: Bearer {{token}}
+
+### Filter by tag2 + priority 0 (Low): 200 + [the test task]
+GET {{baseUrl}}/api/projects/{{projectId}}/tasks?tagId={{tagId2}}&priority=0
+Authorization: Bearer {{token}}
+
+### Tasks of a project that doesn't exist: 404
+GET {{baseUrl}}/api/projects/999999999/tasks
+Authorization: Bearer {{token}}
+
+###############################################################################
+# DELETES
+###############################################################################
+
+### Delete the loose task: 204
+DELETE {{baseUrl}}/api/tasks/{{createLooseTask.response.body.$.id}}
+Authorization: Bearer {{token}}
+
+### Delete it again: 404
+DELETE {{baseUrl}}/api/tasks/{{createLooseTask.response.body.$.id}}
+Authorization: Bearer {{token}}
+
+### Delete the test task: 204
+DELETE {{baseUrl}}/api/tasks/{{taskId}}
+Authorization: Bearer {{token}}
+
+### Delete the project: 204
+DELETE {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{token}}
+
+### Delete it again: 404
+DELETE {{baseUrl}}/api/projects/{{projectId}}
+Authorization: Bearer {{token}}
+
+###############################################################################
+# USER ACCOUNT  (last: deleting the account ends the run)
+###############################################################################
+
+### Update full name (PATCH): 200 + UserResponse with the new name
+PATCH {{baseUrl}}/api/user
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "fullName": "API Test User (renamed)"
+}
+
+### Update with invalid email and short password: 400
+PATCH {{baseUrl}}/api/user
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "email": "not-an-email",
+  "password": "short"
+}
+
+### Delete my account: 204
+DELETE {{baseUrl}}/api/user
+Authorization: Bearer {{token}}
+
+### Login after deleting the account: 401
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### Use the old token after deleting the account: 404 (the token is still valid until it expires, but the user is gone)
+DELETE {{baseUrl}}/api/user
+Authorization: Bearer {{token}}

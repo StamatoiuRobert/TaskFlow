@@ -4,6 +4,7 @@ using Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 
 public partial class Program
 {
@@ -19,6 +20,30 @@ public partial class Program
         // ── Controllers + own services ─────────────────────────────
         builder.Services.AddControllers();
         builder.Services.AddScoped<TokenService>();
+
+        // ── OpenAPI document + Swagger UI (Development only, see pipeline) ──
+        // Adds a "Bearer" scheme so Swagger UI shows an Authorize button for the JWT.
+        builder.Services.AddOpenApi(options =>
+        {
+            options.AddDocumentTransformer((document, context, ct) =>
+            {
+                document.Components ??= new OpenApiComponents();
+                document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+                document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
+                {
+                    Type = SecuritySchemeType.Http,
+                    Scheme = "bearer",
+                    BearerFormat = "JWT",
+                    Description = "Paste the token returned by POST /api/auth/login (without the 'Bearer ' prefix).",
+                };
+                document.Security ??= [];
+                document.Security.Add(new OpenApiSecurityRequirement
+                {
+                    [new OpenApiSecuritySchemeReference("Bearer", document)] = [],
+                });
+                return Task.CompletedTask;
+            });
+        });
 
         // ── Authentication: check incoming JWTs ────────────────────
         // Must match TokenService exactly: same key bytes, issuer and audience.
@@ -79,6 +104,17 @@ public partial class Program
             {
                 Console.WriteLine($"An error occurred:\n\t{err.Message}");
             }
+        }
+
+        // ── Swagger: http://localhost:5017/swagger ────────────────
+        if (app.Environment.IsDevelopment())
+        {
+            app.MapOpenApi();   // serves /openapi/v1.json
+            app.UseSwaggerUI(o =>
+            {
+                o.SwaggerEndpoint("/openapi/v1.json", "TaskFlow API v1");
+                o.EnablePersistAuthorization();   // keep the pasted token across page reloads
+            });
         }
 
         // ── Pipeline: order matters ────────────────────────────────

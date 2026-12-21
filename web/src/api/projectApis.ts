@@ -23,9 +23,10 @@ export async function getTasksInProject(
     filters: { status?: Enum.TaskStatus; tagId?: number; priority?: Enum.TaskPriority } = {}
 ): Promise<Task.TaskResponse[]> {
     const params = new URLSearchParams();
-    if (filters.status) params.set("status", filters.status.toString());
+    // Compare against undefined, not truthiness: Todo and Low are 0, which is falsy.
+    if (filters.status !== undefined) params.set("status", String(filters.status));
     if (filters.tagId !== undefined) params.set("tagId", String(filters.tagId));
-    if (filters.priority) params.set("priority", filters.priority.toString());
+    if (filters.priority !== undefined) params.set("priority", String(filters.priority));
 
     const qs = params.toString();
     let path = `/projects/${projectId}/tasks`;
