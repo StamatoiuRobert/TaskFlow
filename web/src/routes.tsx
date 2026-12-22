@@ -5,10 +5,16 @@ import NotFoundPage from '@/pages/NotFoundPage'
 import SignInPage from '@/pages/SignInPage'
 import SignUpPage from '@/pages/SignUpPage'
 import { requireAuth } from '@/lib/auth'
+import AuthLayout from '@/components/layout/AuthLayout'
 
 export const router = createBrowserRouter([
-  { path: '/sign-in', element: <SignInPage /> },
-  { path: '/sign-up', element: <SignUpPage />},
+  {
+    element: <AuthLayout />,
+    children: [
+      { path: '/sign-up', element: <SignUpPage />},
+      { path: '/sign-in', element: <SignInPage />}
+    ]
+  },
   {
     path: '/',
     element: <AppLayout />,

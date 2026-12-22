@@ -95,20 +95,18 @@ export default function SignInPage(){
     }
 
     return (
-        <main className="flex justify-center items-center">
-            <Card className="min-w-sm max-w-lg">
-                <CardHeader>
-                    <CardTitle>Sign In</CardTitle>
-                    <CardDescription>Welcome back to TaskFlow!</CardDescription>
-                </CardHeader>
-                <CardContent>{form()}</CardContent>
-                <CardFooter>
-                    No account?
-                    <Link to="/sign-up" className="text-blue-500 hover:text-blue-700 underline hover:underline cursor-pointer">
-                        Sign up today!
-                    </Link>
-                </CardFooter>
-            </Card>
-        </main>
+        <Card className="w-full shadow-xl">
+            <CardHeader>
+                <CardTitle>Sign In</CardTitle>
+                <CardDescription>Welcome back to TaskFlow!</CardDescription>
+            </CardHeader>
+            <CardContent>{form()}</CardContent>
+            <CardFooter>
+                No account?
+                <Link to="/sign-up" className="text-blue-500 hover:text-blue-700 underline hover:underline cursor-pointer">
+                    Sign up today!
+                </Link>
+            </CardFooter>
+        </Card>
     );
 }

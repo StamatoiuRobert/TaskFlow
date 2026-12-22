@@ -1,7 +1,6 @@
 import { registerUser } from "@/api/userApis";
 import { errorMessage, getValidationErrors, mapValidationErrors } from "@/api/client";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
     Card,
     CardContent,
@@ -12,6 +11,7 @@ import {
 } from "@/components/ui/card"
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router";
+import FormField from "@/components/forms/FormField";
 
 type FieldName = "fullname" | "email" | "password";
 type FieldErrors = Partial<Record<FieldName, string>>;
@@ -59,52 +59,29 @@ export default function SignUpPage(){
     function form(){
         return (
             <form onSubmit={handleSubmit} className="flex flex-col gap-1">
-                <div className="flex flex-col gap-0.5">
-                    {fieldErrors.fullname && (
-                        <p className="text-xs text-destructive/80 font-medium">
-                            {fieldErrors.fullname}
-                        </p>
-                    )}
-                    <Input
-                        type="text"
-                        placeholder="Enter your name..."
-                        autoComplete="name"
-                        value={fullname}
-                        onChange={e => { setFullname(e.target.value); clearFieldError("fullname"); }}
-                        aria-invalid={!!fieldErrors.fullname}
-                        required
-                    />
-                </div>
-                <div className="flex flex-col gap-0.5">
-                    {fieldErrors.email && (
-                        <p className="text-xs text-destructive/80 font-medium">
-                            {fieldErrors.email}
-                        </p>
-                    )}
-                    <Input
-                        type="email"
-                        placeholder="Enter your email..."
-                        value={email}
-                        onChange={e => { setEmail(e.target.value); clearFieldError("email"); }}
-                        aria-invalid={!!fieldErrors.email}
-                        required
-                    />
-                </div>
-                <div className="flex flex-col gap-0.5">
-                    {fieldErrors.password && (
-                        <p className="text-xs text-destructive/80 font-medium">
-                            {fieldErrors.password}
-                        </p>
-                    )}
-                    <Input
-                        type="password"
-                        placeholder="Create a strong password..."
-                        value={password}
-                        onChange={e => { setPassword(e.target.value); clearFieldError("password"); }}
-                        aria-invalid={!!fieldErrors.password}
-                        required
-                    />
-                </div>
+                <FormField
+                    type="email"
+                    autoComplete="email"
+                    placeholder="Enter your email adress..."
+                    value={email}
+                    onChange={e => { setEmail(e.target.value); clearFieldError("email"); }}
+                    error={fieldErrors.email}
+                    required />
+                <FormField
+                    type="text"
+                    autoComplete="name"
+                    placeholder="Enter your username..."
+                    value={fullname}
+                    onChange={e => { setFullname(e.target.value); clearFieldError("fullname"); }}
+                    error={fieldErrors.fullname}
+                    required />
+                <FormField
+                    type="password"
+                    placeholder="Create a strong password..."
+                    value={password}
+                    onChange={e => { setPassword(e.target.value); clearFieldError("password"); }}
+                    error={fieldErrors.password}
+                    required />
                 {error && <p className="text-sm text-destructive">{error}</p>}
                 <Button type="submit" isDisabled={submitting}>Sign Up</Button>
             </form>
@@ -112,20 +89,20 @@ export default function SignUpPage(){
     }
 
     return (
-        <main className="flex justify-center items-center min-h-full">
-            <Card className="min-w-3xl max-w-3xl min-h-full">
-                <CardHeader>
-                    <CardTitle>Sign Up Form</CardTitle>
-                    <CardDescription>Create a TaskFlow account!</CardDescription>
-                </CardHeader>
-                <CardContent>{form()}</CardContent>
-                <CardFooter>
-                    Already have an account?
-                    <Link to="/sign-in" className="text-blue-500 hover:text-blue-700 underline hover:underline cursor-pointer">
-                        Sign in today!
-                    </Link>
-                </CardFooter>
-            </Card>
-        </main>
+        <Card className="w-full shadow-xl">
+            <CardHeader>
+                <CardTitle>Sign Up Form</CardTitle>
+                <CardDescription>Create a TaskFlow account!</CardDescription>
+            </CardHeader>
+            <CardContent>
+                {form()}
+            </CardContent>
+            <CardFooter>
+                Already have an account?
+                <Link to="/sign-in" className="text-blue-500 hover:text-blue-700 underline hover:underline cursor-pointer">
+                    Sign in today!
+                </Link>
+            </CardFooter>
+        </Card>
     );
 }
