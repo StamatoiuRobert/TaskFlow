@@ -1,7 +1,6 @@
 import { loginUser } from "@/api/userApis";
 import { errorMessage, getValidationErrors, mapValidationErrors } from "@/api/client";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
     Card,
     CardContent,
@@ -12,6 +11,9 @@ import {
 } from "@/components/ui/card"
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { LogIn } from "lucide-react";
+import PasswordField from "@/components/forms/PasswordField";
+import FormField from "@/components/forms/FormField";
 
 type FieldName = "email" | "password";
 type FieldErrors = Partial<Record<FieldName, string>>;
@@ -33,12 +35,20 @@ export default function SignInPage(){
     async function handleSubmit(e: React.SubmitEvent){
         e.preventDefault();
         setError(null);
-        setFieldErrors({});
+
+        // Client-side checks first. Collect them in a local object: state updates aren't
+        // visible until the next render, so `fieldErrors` can't be read back here.
+        const missing: FieldErrors = {};
+        if (email.trim() === "") missing.email = "Email must not be empty";
+        if (password === "") missing.password = "Password must not be empty";
+        setFieldErrors(missing);
+        if (Object.keys(missing).length > 0) return;
+
         setSubmitting(true);
         try{
             await loginUser({ email, password });
             navigate('/');
-        } catch(err) {
+        } catch (err){
             const validationErrors = getValidationErrors(err);
             if (validationErrors) {
                 const { fields, other } = mapValidationErrors(validationErrors, FIELD_NAMES);
@@ -53,59 +63,45 @@ export default function SignInPage(){
         }
     }
 
-    function form(){
-        return (
-            <form onSubmit={handleSubmit} className="flex flex-col gap-1">
-                <div className="flex flex-col gap-0.5">
-                    {fieldErrors.email && (
-                        <p className="text-xs text-destructive/80 font-medium">
-                            {fieldErrors.email}
-                        </p>
-                    )}
-                    <Input
-                        type="email"
-                        placeholder="Enter your email..."
-                        autoComplete="email"
-                        value={email}
-                        onChange={e => { setEmail(e.target.value); clearFieldError("email"); }}
-                        aria-invalid={!!fieldErrors.email}
-                        required
-                    />
-                </div>
-                <div className="flex flex-col gap-0.5">
-                    {fieldErrors.password && (
-                        <p className="text-xs text-destructive/80 font-medium">
-                            {fieldErrors.password}
-                        </p>
-                    )}
-                    <Input
-                        type="password"
-                        placeholder="Enter your password..."
-                        autoComplete="current-password"
-                        value={password}
-                        onChange={e => { setPassword(e.target.value); clearFieldError("password"); }}
-                        aria-invalid={!!fieldErrors.password}
-                        required
-                    />
-                </div>
-                {error && <p className="text-sm text-destructive">{error}</p>}
-                <Button type="submit" isDisabled={submitting}>Sign In</Button>
-            </form>
-        )
-    }
-
     return (
-        <Card className="w-full shadow-xl">
-            <CardHeader>
-                <CardTitle>Sign In</CardTitle>
-                <CardDescription>Welcome back to TaskFlow!</CardDescription>
+        <Card className="w-full shadow-xl bg-background">
+            <CardHeader className="items-center text-center">
+                <div className="mx-auto flex size-12 items-center justify-center rounded-md border bg-background text-primary">
+                    <LogIn className="size-6" />
+                </div>
+                <CardTitle className="text-2xl">Welcome back</CardTitle>
+                <CardDescription>Sign in to pick up where you left off</CardDescription>
             </CardHeader>
-            <CardContent>{form()}</CardContent>
+            <CardContent>
+                <form className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
+                    <FormField
+                        label="Email"
+                        type="email"
+                        autoComplete="email"
+                        placeholder="you@example.com"
+                        value={email}
+                        error={fieldErrors.email}
+                        onChange={e => {setEmail(e.target.value); clearFieldError("email")}}
+                        required
+                    />
+                    <PasswordField
+                        label="Password"
+                        autoComplete="current-password"
+                        placeholder="****"
+                        value={password}
+                        error={fieldErrors.password}
+                        onChange={e => {setPassword(e.target.value); clearFieldError("password")}}
+                        required
+                    />
+                    {error && <p className="text-sm text-destructive">{error}</p>}
+                    <Button type="submit" isDisabled={submitting}>
+                        <LogIn /> Sign in
+                    </Button>
+                </form>
+            </CardContent>
             <CardFooter>
-                No account?
-                <Link to="/sign-up" className="text-blue-500 hover:text-blue-700 underline hover:underline cursor-pointer">
-                    Sign up today!
-                </Link>
+                Don't have an account?
+                <Link to="/sign-up" className="text-link hover:text-link-focused underline-offset-4 hover:underline focus-visible:text-link-focused">Sign up today!</Link>
             </CardFooter>
         </Card>
     );
