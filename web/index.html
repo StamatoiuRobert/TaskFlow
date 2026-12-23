@@ -5,6 +5,19 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TaskFlow</title>
+    <!-- Sets the theme before anything is drawn (no flash of the wrong colours).
+         Same logic as src/lib/theme.ts: ?theme= in the URL wins, then the remembered choice. -->
+    <script>
+      (function () {
+        var fromUrl = new URLSearchParams(location.search).get("theme");
+        var stored = localStorage.getItem("theme");
+        var theme = fromUrl === "dark" || fromUrl === "light" ? fromUrl : stored;
+        if (theme === "dark" || theme === "light") {
+          document.documentElement.classList.toggle("dark", theme === "dark");
+          document.documentElement.classList.toggle("light", theme === "light");
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
