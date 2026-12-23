@@ -48,6 +48,7 @@
   --radius-4xl: calc(var(--radius) * 2.6);
   --color-link: var(--link);
   --color-link-focused: var(--link-focused);
+  --color-field: var(--field);
 }
 
 /*
@@ -92,7 +93,8 @@
   --sidebar-border: oklch(0.9 0.03 170);
   --sidebar-ring: oklch(0.7 0.11 200);
   --link: oklch(0.5 0.11 205);            /* teal-cyan */
-  --link-focused: oklch(0.44 0.14 220);   /* deeper, more saturated cyan-blue: still clearly a colour on small text */
+  --link-focused: oklch(0.44 0.14 220);   /* deeper, more saturated cyan-blue */
+  --field: oklch(95.75% 0.03201 158.516);
 }
 
 /* DARK: reds, oranges and ambers on a warm near-black */
@@ -131,6 +133,7 @@
   --sidebar-ring: oklch(0.75 0.15 70);
   --link: oklch(0.8 0.15 75);             /* amber */
   --link-focused: oklch(0.88 0.12 88);    /* lighter gold */
+  --field: oklch(0.24 0.03 35);
 }
 
 @layer base {
