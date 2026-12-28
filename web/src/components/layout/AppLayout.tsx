@@ -188,6 +188,7 @@ function ProjectsGroup({ projectsState, onChanged }: {
                   href={`/projects/${project.id}`}
                   isActive={project.id === currentId}
                   tooltip={project.name}
+                  className="max-md:pr-20"   // room for the count + buttons, so a long name truncates before them
                 >
                   {/* Colour dot: the project's colour, via a CSS variable so it can change at runtime */}
                   <span
@@ -202,7 +203,8 @@ function ProjectsGroup({ projectsState, onChanged }: {
                 )}
                 {/* The count makes room for the actions while the row is hovered or focused */}
                 {counts[project.id] !== undefined && (
-                  <SidebarMenuBadge className="transition-opacity md:group-hover/menu-item:opacity-0 md:group-focus-within/menu-item:opacity-0">
+                  // On small screens the edit/delete buttons are always shown (no hover), so the count sits left of them
+                  <SidebarMenuBadge className="transition-opacity max-md:right-14 md:group-hover/menu-item:opacity-0 md:group-focus-within/menu-item:opacity-0">
                     {counts[project.id]}
                   </SidebarMenuBadge>
                 )}

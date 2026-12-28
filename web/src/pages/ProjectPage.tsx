@@ -34,10 +34,12 @@ import type { TagResponse } from '@/types/tag'
 
 type BadgeVariant = React.ComponentProps<typeof Badge>['variant']
 
-const COLUMNS: { status: TaskStatus; variant: BadgeVariant; done?: boolean }[] = [
-  { status: TaskStatus.Todo, variant: 'secondary' },
-  { status: TaskStatus.InProgress, variant: 'default' },
-  { status: TaskStatus.Done, variant: 'outline', done: true },
+// place: where the column sits when only two fit (sm–lg). In progress spans two rows on the
+// right, so Done goes straight under To do instead of below the taller of the two.
+const COLUMNS: { status: TaskStatus; variant: BadgeVariant; done?: boolean; place: string }[] = [
+  { status: TaskStatus.Todo, variant: 'secondary', place: '' },
+  { status: TaskStatus.InProgress, variant: 'default', place: 'sm:row-span-2 lg:row-span-1' },
+  { status: TaskStatus.Done, variant: 'outline', done: true, place: 'sm:col-start-1 lg:col-start-auto' },
 ]
 
 const STATUS_ICONS: Record<TaskStatus, LucideIcon> = {
@@ -289,7 +291,9 @@ function ProjectBoard({ projectId }: { projectId: number }) {
   })()
 
   return (
-    <div className="flex min-h-svh flex-col">
+    // Large screens: exactly one screen tall, and each column scrolls on its own.
+    // Smaller screens: the page grows and scrolls as a whole.
+    <div className="flex min-h-svh flex-col lg:h-svh">
       <header className="flex flex-wrap items-center gap-4 border-b px-6 py-3">
         <SidebarTrigger className="-ml-2" />
         {data ? (
@@ -352,7 +356,8 @@ function ProjectBoard({ projectId }: { projectId: number }) {
           </Button>
         </div>
       ) : (
-        <div className="grid flex-1 grid-cols-1 items-start gap-4 p-6 sm:grid-cols-2 lg:grid-cols-3">
+        // lg: one row exactly as tall as the space left, so columns can be capped to it
+        <div className="grid flex-1 grid-cols-1 items-start gap-4 p-6 sm:grid-cols-2 lg:min-h-0 lg:grid-cols-3 lg:grid-rows-[minmax(0,1fr)]">
           {COLUMNS.map(column => {
             const tasks = visibleTasks.filter(t => t.status === column.status)
             return (
@@ -362,10 +367,11 @@ function ProjectBoard({ projectId }: { projectId: number }) {
                 disabled={!data}
                 priority={MENU_PRIORITY.column}
                 wrapperProps={columnDropProps(column.status)}
+                className={cn(column.place, 'lg:flex lg:max-h-full lg:min-h-0 lg:flex-col')}
               >
               <section
                 className={cn(
-                  'flex flex-col gap-3 rounded-xl bg-muted/50 p-3 transition-colors',
+                  'flex flex-col gap-3 rounded-xl bg-muted/50 p-3 transition-colors lg:min-h-0',
                   overColumn === column.status && 'bg-primary/10 ring-2 ring-primary/50',
                 )}
               >
@@ -388,6 +394,9 @@ function ProjectBoard({ projectId }: { projectId: number }) {
                   )}
                 </div>
 
+                {/* The cards scroll here on large screens; the column header stays put.
+                    Small padding so the cards' shadows aren't clipped by the scroll area. */}
+                <div className="-m-1 flex flex-col gap-3 p-1 lg:min-h-0 lg:overflow-y-auto">
                 {!data &&
                   Array.from({ length: 2 }, (_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}
 
@@ -417,6 +426,7 @@ function ProjectBoard({ projectId }: { projectId: number }) {
                     className="shadow-sm"
                   />
                 ))}
+                </div>
               </section>
               </ContextMenu>
             )
