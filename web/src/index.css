@@ -98,42 +98,44 @@
 }
 
 /* DARK: reds, oranges and ambers on a warm near-black */
+/* Dark: the light theme turned around. Same hues (green, cyan, teal, navy), lightness flipped:
+   deep green surfaces, mint-white text, brighter green/cyan accents. */
 .dark {
   color-scheme: dark;                              /* dark native scrollbars, inputs, autofill */
-  --background: oklch(0.16 0.02 30);               /* warm near-black */
-  --foreground: oklch(0.96 0.015 70);              /* warm off-white text */
-  --card: oklch(0.21 0.025 30);
-  --card-foreground: oklch(0.96 0.015 70);
-  --popover: oklch(0.21 0.025 30);
-  --popover-foreground: oklch(0.96 0.015 70);
-  --primary: oklch(0.72 0.17 55);                  /* orange: buttons, links, focus */
-  --primary-foreground: oklch(0.2 0.03 40);
-  --secondary: oklch(0.28 0.04 35);
-  --secondary-foreground: oklch(0.96 0.015 70);
-  --muted: oklch(0.26 0.03 35);
-  --muted-foreground: oklch(0.75 0.05 60);         /* sand for hints */
-  --accent: oklch(0.32 0.07 50);                   /* ember hover */
-  --accent-foreground: oklch(0.95 0.04 80);
-  --destructive: oklch(0.68 0.21 25);              /* brighter, pinker red than the theme's reds */
-  --border: oklch(0.85 0.06 50 / 14%);
-  --input: oklch(0.85 0.06 50 / 18%);
-  --ring: oklch(0.75 0.15 70);                     /* amber focus ring */
-  --chart-1: oklch(0.64 0.21 27);                  /* red */
-  --chart-2: oklch(0.72 0.17 50);                  /* orange */
-  --chart-3: oklch(0.8 0.16 80);                   /* amber */
-  --chart-4: oklch(0.5 0.17 25);                   /* deep red */
-  --chart-5: oklch(0.86 0.12 90);                  /* gold */
-  --sidebar: oklch(0.19 0.025 30);
-  --sidebar-foreground: oklch(0.96 0.015 70);
-  --sidebar-primary: oklch(0.72 0.17 55);
-  --sidebar-primary-foreground: oklch(0.2 0.03 40);
-  --sidebar-accent: oklch(0.28 0.04 35);
-  --sidebar-accent-foreground: oklch(0.96 0.015 70);
-  --sidebar-border: oklch(0.85 0.06 50 / 14%);
-  --sidebar-ring: oklch(0.75 0.15 70);
-  --link: oklch(0.8 0.15 75);             /* amber */
-  --link-focused: oklch(0.88 0.12 88);    /* lighter gold */
-  --field: oklch(0.24 0.03 35);
+  --background: oklch(0.16 0.03 165);              /* deep green (light: mint-white) */
+  --foreground: oklch(0.95 0.02 165);              /* mint-white text (light: navy) */
+  --card: oklch(0.2 0.035 165);
+  --card-foreground: oklch(0.95 0.02 165);
+  --popover: oklch(0.2 0.035 165);
+  --popover-foreground: oklch(0.95 0.02 165);
+  --primary: oklch(0.7 0.14 160);                  /* green, brighter to read on dark */
+  --primary-foreground: oklch(0.17 0.04 165);
+  --secondary: oklch(0.28 0.05 200);               /* deep cyan (light: soft cyan) */
+  --secondary-foreground: oklch(0.93 0.03 190);
+  --muted: oklch(0.24 0.03 170);
+  --muted-foreground: oklch(0.72 0.04 200);        /* cyan-grey for hints */
+  --accent: oklch(0.3 0.06 185);                   /* deep cyan-mint hover */
+  --accent-foreground: oklch(0.95 0.02 165);
+  --destructive: oklch(0.68 0.21 27);              /* red, a bit lighter for dark */
+  --border: oklch(0.85 0.05 170 / 14%);
+  --input: oklch(0.85 0.05 170 / 18%);
+  --ring: oklch(0.7 0.11 200);                     /* cyan focus ring (same as light) */
+  --chart-1: oklch(0.72 0.14 155);                 /* green */
+  --chart-2: oklch(0.7 0.12 200);                  /* cyan */
+  --chart-3: oklch(0.65 0.1 175);                  /* teal */
+  --chart-4: oklch(0.6 0.11 250);                  /* blue, lifted for dark */
+  --chart-5: oklch(0.8 0.07 230);                  /* light steel (navy turned around) */
+  --sidebar: oklch(0.18 0.035 165);
+  --sidebar-foreground: oklch(0.95 0.02 165);
+  --sidebar-primary: oklch(0.85 0.06 200);         /* pale cyan (light: navy) */
+  --sidebar-primary-foreground: oklch(0.2 0.05 255);
+  --sidebar-accent: oklch(0.27 0.045 180);
+  --sidebar-accent-foreground: oklch(0.95 0.02 165);
+  --sidebar-border: oklch(0.85 0.05 170 / 14%);
+  --sidebar-ring: oklch(0.7 0.11 200);
+  --link: oklch(0.78 0.11 205);           /* teal-cyan */
+  --link-focused: oklch(0.86 0.1 215);    /* lighter cyan-blue */
+  --field: oklch(0.23 0.035 160);
 }
 
 @layer base {
