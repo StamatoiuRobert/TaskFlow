@@ -18,6 +18,10 @@ import {
 } from "./TaskPills";
 import { TaskStatus, TaskPriority } from "@/types/enums";
 import type { Task as TaskType } from "@/types/task";
+import type { Tag as TagType } from "@/types/tag";
+import ContextMenu, { type ContextMenuEntry } from "@/components/common/ContextMenu";
+import InlineRename from "@/components/common/InlineRename";
+import { MENU_PRIORITY } from "@/lib/contextMenuPriority";
 
 const statusPill: Record<TaskStatus, React.ReactNode> = {
     [TaskStatus.Todo]:       <StatusTodo />,
@@ -35,14 +39,40 @@ type TaskCardProps = React.ComponentProps<typeof Card> & {
     task: TaskType,
     onEdit?: () => void,     // when given, the card shows an edit button
     onDelete?: () => void,   // when given, the card shows a delete button
+    /** Right-click menu for the card. */
+    menu?: () => ContextMenuEntry[],
+    /** Right-click menu for one of the card's tag pills (wins over the card's menu there). */
+    tagMenu?: (tag: TagType) => ContextMenuEntry[],
+    /** While true, the title is a text field; Enter / click away calls onRename, Escape onRenameCancel. */
+    renaming?: boolean,
+    onRename?: (name: string) => void,
+    onRenameCancel?: () => void,
+    /** Tag (by id) currently being renamed on this card: its pill is a text field. */
+    renamingTagId?: number | null,
+    onTagRename?: (tag: TagType, name: string) => void,
+    onTagRenameCancel?: () => void,
 }
 
-export default function Task({ task, onEdit, onDelete, ...cardProps }: TaskCardProps) {
+export default function Task({
+    task, onEdit, onDelete, menu, tagMenu, renaming, onRename, onRenameCancel,
+    renamingTagId, onTagRename, onTagRenameCancel, ...cardProps
+}: TaskCardProps) {
     return (
+        <ContextMenu items={menu ?? []} disabled={!menu || renaming} priority={MENU_PRIORITY.task}>
         <Card {...cardProps}>
             <CardHeader>
                 <CardTitle className="text-xl font-semibold leading-tight">
-                    {task.name}
+                    {renaming ? (
+                        <InlineRename
+                            value={task.name}
+                            maxLength={128}
+                            aria-label="Task name"
+                            onSubmit={name => onRename?.(name)}
+                            onCancel={() => onRenameCancel?.()}
+                        />
+                    ) : (
+                        task.name
+                    )}
                 </CardTitle>
                 <CardAction className="flex items-center gap-1.5">
                     {priorityPill[task.priority]}
@@ -76,11 +106,39 @@ export default function Task({ task, onEdit, onDelete, ...cardProps }: TaskCardP
 
             {task.tags.length > 0 && (
                 <CardFooter className="flex flex-wrap gap-1.5">
-                    {task.tags.map(tag => (
-                        <Tag key={tag.name} name={tag.name} color={tag.color} />
-                    ))}
+                    {task.tags.map(tag =>
+                        tag.id !== undefined && tag.id === renamingTagId ? (
+                            // Rename in place: the pill becomes a small text field in the tag's colour
+                            <span
+                                key={tag.id}
+                                style={{ "--c": tag.color } as React.CSSProperties}
+                                className="inline-flex w-28 rounded-full border border-(--c)"
+                            >
+                                <InlineRename
+                                    value={tag.name}
+                                    maxLength={32}
+                                    aria-label="Tag name"
+                                    className="h-5 rounded-full border-0 px-2 text-xs ring-0"
+                                    onSubmit={name => onTagRename?.(tag, name)}
+                                    onCancel={() => onTagRenameCancel?.()}
+                                />
+                            </span>
+                        ) : (
+                            <ContextMenu
+                                key={tag.id ?? tag.name}
+                                items={() => tagMenu?.(tag) ?? []}
+                                disabled={!tagMenu}
+                                priority={MENU_PRIORITY.tag}
+                                as="span"
+                                className="inline-flex rounded-full"
+                            >
+                                <Tag name={tag.name} color={tag.color} />
+                            </ContextMenu>
+                        ),
+                    )}
                 </CardFooter>
             )}
         </Card>
+        </ContextMenu>
     );
 }

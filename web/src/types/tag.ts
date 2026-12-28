@@ -15,6 +15,7 @@ interface TagResponse{
 }
 
 type Tag = {
+    id?: number,   // set when the tag comes from the API (needed for tag actions on a card)
     name: string,
     color: string
 }

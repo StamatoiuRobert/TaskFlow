@@ -1,7 +1,10 @@
 import type React from 'react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
-import { CircleCheck, Plus, RotateCw, Search } from 'lucide-react'
+import {
+  ArrowDown, ArrowRight, ArrowUp, Circle, CircleCheck, CircleDot, Filter, FilterX, Pencil, Plus,
+  RotateCw, Search, Tags, TextCursorInput, Trash2, X, type LucideIcon,
+} from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,14 +15,18 @@ import { SidebarTrigger } from '@/components/ui/sidebar'
 import Task from '@/components/tasks/Task'
 import EditTaskDialog, { type TaskDialogTarget } from '@/components/tasks/EditTaskDialog'
 import ConfirmDialog from '@/components/common/ConfirmDialog'
+import ContextMenu, { type ContextMenuEntry } from '@/components/common/ContextMenu'
+import { MENU_PRIORITY } from '@/lib/contextMenuPriority'
+import Tag from '@/components/tasks/Tag'
+import CreateTagDialog from '@/components/tasks/CreateTagDialog'
 import { useAppLayout } from '@/hooks/useAppLayout'
-import { deleteTask } from '@/api/tasksApi'
+import { addTagToTask, changeTaskStatus, deleteTagFromTask, deleteTask, updateTask } from '@/api/tasksApi'
 import { getProjectById, getTasksInProject } from '@/api/projectApis'
-import { getAllTags } from '@/api/tagApis'
+import { deleteTag, getAllTags, updateTag } from '@/api/tagApis'
 import { errorMessage } from '@/api/client'
-import { TaskStatus, taskStatusLabels } from '@/types/enums'
+import { TaskPriority, TaskStatus, taskPriorityLabels, taskStatusLabels } from '@/types/enums'
 import type { ProjectResponse } from '@/types/project'
-import type { TaskResponse, Task as TaskType } from '@/types/task'
+import type { TaskResponse, Task as TaskType, UpdateTaskRequest } from '@/types/task'
 import type { TagResponse } from '@/types/tag'
 
 type BadgeVariant = React.ComponentProps<typeof Badge>['variant']
@@ -29,6 +36,18 @@ const COLUMNS: { status: TaskStatus; variant: BadgeVariant; done?: boolean }[] =
   { status: TaskStatus.InProgress, variant: 'default' },
   { status: TaskStatus.Done, variant: 'outline', done: true },
 ]
+
+const STATUS_ICONS: Record<TaskStatus, LucideIcon> = {
+  [TaskStatus.Todo]: Circle,
+  [TaskStatus.InProgress]: CircleDot,
+  [TaskStatus.Done]: CircleCheck,
+}
+
+const PRIORITY_ICONS: Record<TaskPriority, LucideIcon> = {
+  [TaskPriority.Low]: ArrowDown,
+  [TaskPriority.Medium]: ArrowRight,
+  [TaskPriority.High]: ArrowUp,
+}
 
 type BoardData = { project: ProjectResponse; tasks: TaskResponse[]; tags: TagResponse[] }
 
@@ -43,7 +62,7 @@ function toCardTask(t: TaskResponse, tagsById: Map<number, TagResponse>): TaskTy
     createdAt: t.createdAt,
     tags: t.tagIds.flatMap(id => {
       const tag = tagsById.get(id)
-      return tag ? [{ name: tag.name, color: tag.color }] : []
+      return tag ? [{ id: tag.id, name: tag.name, color: tag.color }] : []
     }),
     comments: [],
   }
@@ -91,6 +110,127 @@ function ProjectBoard({ projectId }: { projectId: number }) {
     setAttempt(a => a + 1)
   }
 
+  // ── Right-click actions ─────────────────────────────────
+  const [renamingId, setRenamingId] = useState<number | null>(null)
+  // Tag being renamed, and on which card (the text field appears only on the card you right-clicked)
+  const [renamingTag, setRenamingTag] = useState<{ taskId: number; tagId: number } | null>(null)
+  const [deletingTag, setDeletingTag] = useState<TagResponse | null>(null)
+  const [tagFilter, setTagFilter] = useState<number | null>(null)
+  const [tagFor, setTagFor] = useState<TaskResponse | null>(null)   // "New tag…" from a task's menu
+  const [actionError, setActionError] = useState<string | null>(null)
+
+  const replaceTask = (saved: TaskResponse) =>
+    setData(d => d && { ...d, tasks: d.tasks.map(t => (t.id === saved.id ? saved : t)) })
+
+  // Quick actions have no form to show errors in: they go to a banner under the header
+  const run = (action: () => Promise<void>) => {
+    setActionError(null)
+    action().catch(e => setActionError(errorMessage(e)))
+  }
+
+  // PUT needs every field: start from the task as it is and change only what's given
+  const updateFields = (t: TaskResponse, changes: Partial<UpdateTaskRequest>) =>
+    run(async () => replaceTask(await updateTask(t.id, {
+      name: t.name,
+      description: t.description ?? '',
+      status: t.status,
+      priority: t.priority,
+      dueDate: t.dueDate ?? null,
+      tagIds: t.tagIds,
+      ...changes,
+    })))
+
+  const setTaskTags = (taskId: number, change: (ids: number[]) => number[]) =>
+    setData(d => d && { ...d, tasks: d.tasks.map(t => (t.id === taskId ? { ...t, tagIds: change(t.tagIds) } : t)) })
+
+  const addTag = (t: TaskResponse, tagId: number) =>
+    run(async () => {
+      await addTagToTask(t.id, tagId)
+      setTaskTags(t.id, ids => [...ids, tagId])
+    })
+
+  const removeTag = (taskId: number, tagId: number) =>
+    run(async () => {
+      await deleteTagFromTask(taskId, tagId)
+      setTaskTags(taskId, ids => ids.filter(id => id !== tagId))
+    })
+
+  const confirmDeleteTag = async () => {
+    const tag = deletingTag!
+    await deleteTag(tag.id)
+    setData(d => d && {
+      ...d,
+      tags: d.tags.filter(x => x.id !== tag.id),
+      tasks: d.tasks.map(t => ({ ...t, tagIds: t.tagIds.filter(id => id !== tag.id) })),
+    })
+    if (tagFilter === tag.id) setTagFilter(null)
+    setDeletingTag(null)
+  }
+
+  const taskMenu = (t: TaskResponse): ContextMenuEntry[] => {
+    const freeTags = (data?.tags ?? []).filter(tag => !t.tagIds.includes(tag.id))
+    return [
+      { label: 'Rename', icon: TextCursorInput, onSelect: () => setRenamingId(t.id) },
+      { label: 'Edit…', icon: Pencil, onSelect: () => setDialog({ mode: 'edit', task: t }) },
+      { separator: true },
+      {
+        heading: 'Status',
+        items: COLUMNS.map(c => ({
+          label: taskStatusLabels[c.status],
+          icon: STATUS_ICONS[c.status],
+          checked: t.status === c.status,
+          onSelect: () => {
+            if (t.status !== c.status) run(async () => replaceTask(await changeTaskStatus(t.id, c.status)))
+          },
+        })),
+      },
+      {
+        heading: 'Priority',
+        items: Object.values(TaskPriority).map(p => ({
+          label: taskPriorityLabels[p],
+          icon: PRIORITY_ICONS[p],
+          checked: t.priority === p,
+          onSelect: () => { if (t.priority !== p) updateFields(t, { priority: p }) },
+        })),
+      },
+      {
+        submenu: 'Add tag',
+        icon: Tags,
+        items: [
+          ...freeTags.map(tag => ({ label: tag.name, swatch: tag.color, onSelect: () => addTag(t, tag.id) })),
+          { label: 'New tag…', icon: Plus, onSelect: () => setTagFor(t) },
+        ],
+      },
+      { separator: true },
+      { label: 'Delete task…', icon: Trash2, destructive: true, onSelect: () => setDeleting(t) },
+    ]
+  }
+
+  // Tags are shared, so the new name shows on every card that has the tag
+  const renameTag = (tagId: number, name: string) =>
+    run(async () => {
+      const saved = await updateTag(tagId, { name })
+      setData(d => d && { ...d, tags: d.tags.map(x => (x.id === saved.id ? saved : x)) })
+    })
+
+  const tagMenu = (t: TaskResponse) => (cardTag: { id?: number; name: string }): ContextMenuEntry[] => {
+    const tag = cardTag.id !== undefined ? tagsById.get(cardTag.id) : undefined
+    if (!tag) return []
+    return [
+      { label: 'Rename tag', icon: TextCursorInput, onSelect: () => setRenamingTag({ taskId: t.id, tagId: tag.id }) },
+      { label: 'Remove from this task', icon: X, onSelect: () => removeTag(t.id, tag.id) },
+      tagFilter === tag.id
+        ? { label: 'Show all tasks', icon: FilterX, onSelect: () => setTagFilter(null) }
+        : { label: `Show only “${tag.name}”`, icon: Filter, onSelect: () => setTagFilter(tag.id) },
+      { separator: true },
+      { label: 'Delete tag everywhere…', icon: Trash2, destructive: true, onSelect: () => setDeletingTag(tag) },
+    ]
+  }
+
+  const columnMenu = (status: TaskStatus): ContextMenuEntry[] => [
+    { label: `New task in “${taskStatusLabels[status]}”`, icon: Plus, onSelect: () => newTask(status) },
+  ]
+
   useEffect(() => {
     let cancelled = false   // ignore a response that arrives after unmount
     Promise.all([getProjectById(projectId), getTasksInProject(projectId), getAllTags()])
@@ -99,15 +239,16 @@ function ProjectBoard({ projectId }: { projectId: number }) {
     return () => { cancelled = true }
   }, [projectId, attempt, projectsVersion])   // projectsVersion: refetch after the project was edited in the sidebar
 
-  const tagsById = useMemo(() => new Map(data?.tags.map(t => [t.id, t])), [data])
+  // (no useMemo: the React Compiler memoizes these)
+  const tagsById = new Map(data?.tags.map(t => [t.id, t]))
 
-  const visibleTasks = useMemo(() => {
+  const visibleTasks = (() => {
     const q = search.trim().toLowerCase()
     if (!data) return []
-    if (!q) return data.tasks
     return data.tasks.filter(t =>
-      t.name.toLowerCase().includes(q) || (t.description ?? '').toLowerCase().includes(q))
-  }, [data, search])
+      (tagFilter === null || t.tagIds.includes(tagFilter)) &&
+      (!q || t.name.toLowerCase().includes(q) || (t.description ?? '').toLowerCase().includes(q)))
+  })()
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -143,6 +284,28 @@ function ProjectBoard({ projectId }: { projectId: number }) {
         </Button>
       </header>
 
+      {(tagFilter !== null || actionError) && (
+        <div className="flex flex-wrap items-center gap-2 border-b px-6 py-2 text-sm">
+          {tagFilter !== null && tagsById.get(tagFilter) && (
+            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+              Showing only
+              <Tag name={tagsById.get(tagFilter)!.name} color={tagsById.get(tagFilter)!.color} />
+              <Button variant="ghost" size="icon-xs" onPress={() => setTagFilter(null)} aria-label="Show all tasks">
+                <X />
+              </Button>
+            </span>
+          )}
+          {actionError && (
+            <span className="ml-auto inline-flex items-center gap-1.5 text-destructive">
+              {actionError}
+              <Button variant="ghost" size="icon-xs" onPress={() => setActionError(null)} aria-label="Dismiss">
+                <X />
+              </Button>
+            </span>
+          )}
+        </div>
+      )}
+
       {error ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
           <p className="text-sm text-destructive">Couldn't load this project: {error}</p>
@@ -155,7 +318,8 @@ function ProjectBoard({ projectId }: { projectId: number }) {
           {COLUMNS.map(column => {
             const tasks = visibleTasks.filter(t => t.status === column.status)
             return (
-              <section key={column.status} className="flex flex-col gap-3 rounded-xl bg-muted/50 p-3">
+              <ContextMenu key={column.status} items={() => columnMenu(column.status)} disabled={!data} priority={MENU_PRIORITY.column}>
+              <section className="flex flex-col gap-3 rounded-xl bg-muted/50 p-3">
                 <div className="flex items-center gap-2 px-1">
                   <Badge variant={column.variant}>
                     {column.done && <CircleCheck />}
@@ -180,7 +344,7 @@ function ProjectBoard({ projectId }: { projectId: number }) {
 
                 {data && tasks.length === 0 && (
                   <p className="px-1 py-4 text-center text-xs text-muted-foreground">
-                    {search ? 'No matching tasks' : 'Nothing here'}
+                    {search || tagFilter !== null ? 'No matching tasks' : 'Nothing here'}
                   </p>
                 )}
 
@@ -190,11 +354,20 @@ function ProjectBoard({ projectId }: { projectId: number }) {
                     task={toCardTask(t, tagsById)}
                     onEdit={() => setDialog({ mode: 'edit', task: t })}
                     onDelete={() => setDeleting(t)}
+                    menu={() => taskMenu(t)}
+                    tagMenu={tagMenu(t)}
+                    renaming={renamingId === t.id}
+                    renamingTagId={renamingTag?.taskId === t.id ? renamingTag.tagId : null}
+                    onTagRename={(tag, name) => { setRenamingTag(null); if (tag.id !== undefined) renameTag(tag.id, name) }}
+                    onTagRenameCancel={() => setRenamingTag(null)}
+                    onRename={name => { setRenamingId(null); updateFields(t, { name }) }}
+                    onRenameCancel={() => setRenamingId(null)}
                     size="sm"
                     className="shadow-sm"
                   />
                 ))}
               </section>
+              </ContextMenu>
             )
           })}
         </div>
@@ -219,6 +392,30 @@ function ProjectBoard({ projectId }: { projectId: number }) {
         confirmLabel="Delete task"
         onConfirm={confirmDelete}
         onClose={() => setDeleting(null)}
+      />
+      <ConfirmDialog
+        isOpen={deletingTag !== null}
+        title="Delete tag?"
+        description={
+          <>
+            <strong className="text-foreground">{deletingTag?.name}</strong> will be removed from every task
+            that has it, in all projects. Tags are shared, so this affects other users too. This can't be undone.
+          </>
+        }
+        confirmLabel="Delete tag"
+        onConfirm={confirmDeleteTag}
+        onClose={() => setDeletingTag(null)}
+      />
+      {/* "New tag…" from a task's menu: create it, then put it on that task */}
+      <CreateTagDialog
+        isOpen={tagFor !== null}
+        onClose={() => setTagFor(null)}
+        onCreated={tag => {
+          const task = tagFor!
+          setTagFor(null)
+          setData(d => d && { ...d, tags: [...d.tags, tag] })
+          addTag(task, tag.id)
+        }}
       />
     </div>
   )

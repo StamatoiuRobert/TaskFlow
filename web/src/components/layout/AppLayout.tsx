@@ -2,7 +2,7 @@ import type React from 'react'
 import { useEffect, useState } from 'react'
 import { Outlet, useHref, useMatch, useNavigate } from 'react-router'
 import { RouterProvider as AriaRouterProvider } from 'react-aria-components'
-import { ListTodo, LogOut, Pencil, Plus, RotateCw, Trash2 } from 'lucide-react'
+import { FolderOpen, ListTodo, LogOut, Pencil, Plus, RotateCw, TextCursorInput, Trash2 } from 'lucide-react'
 
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -27,7 +27,11 @@ import {
 } from '@/components/ui/sidebar'
 import { useProjects } from '@/hooks/useProjects'
 import type { AppLayoutContext } from '@/hooks/useAppLayout'
-import { deleteProject, getTasksInProject } from '@/api/projectApis'
+import { deleteProject, getTasksInProject, updateProject } from '@/api/projectApis'
+import { ApiError, errorMessage } from '@/api/client'
+import ContextMenu, { type ContextMenuEntry } from '@/components/common/ContextMenu'
+import { MENU_PRIORITY } from '@/lib/contextMenuPriority'
+import InlineRename from '@/components/common/InlineRename'
 import EditProjectDialog from '@/components/projects/EditProjectDialog'
 import ConfirmDialog from '@/components/common/ConfirmDialog'
 import ThemeToggle from '@/components/common/ThemeToggle'
@@ -76,6 +80,34 @@ function ProjectsGroup({ projectsState, onChanged }: {
     onChanged()
   }
 
+  // ── Right-click menu ────────────────────────────────────
+  const [renamingId, setRenamingId] = useState<number | null>(null)
+  const [renameError, setRenameError] = useState<{ id: number; message: string } | null>(null)
+
+  const rename = async (project: ProjectResponse, name: string) => {
+    setRenamingId(null)
+    setRenameError(null)
+    try {
+      await updateProject(project.id, { name, description: project.description, color: project.color })
+      onChanged()
+    } catch (err) {
+      const message = err instanceof ApiError && err.status === 409
+        ? 'You already have a project with this name'
+        : errorMessage(err)
+      setRenameError({ id: project.id, message })
+    }
+  }
+
+  const projectMenu = (project: ProjectResponse): ContextMenuEntry[] => [
+    { label: 'Open', icon: FolderOpen, onSelect: () => navigate(`/projects/${project.id}`) },
+    { label: 'Rename', icon: TextCursorInput, onSelect: () => { setRenameError(null); setRenamingId(project.id) } },
+    { label: 'Edit…', icon: Pencil, onSelect: () => setEditing(project) },
+    { separator: true },
+    { label: 'New project…', icon: Plus, onSelect: () => setEditing('new') },
+    { separator: true },
+    { label: 'Delete project…', icon: Trash2, destructive: true, onSelect: () => setDeleting(project) },
+  ]
+
   return (
     <SidebarGroup>
       <SidebarGroupLabel>Projects</SidebarGroupLabel>
@@ -108,7 +140,25 @@ function ProjectsGroup({ projectsState, onChanged }: {
 
           {!loading && !error &&
             projects.map(project => (
-              <SidebarMenuItem key={project.id}>
+              <ContextMenu key={project.id} items={() => projectMenu(project)} disabled={renamingId === project.id} priority={MENU_PRIORITY.project} className="rounded-md">
+              <SidebarMenuItem>
+                {renamingId === project.id ? (
+                  // Rename in place: the name becomes a text field (Enter saves, Escape cancels)
+                  <div className="flex h-8 items-center gap-2 px-2">
+                    <span
+                      style={{ '--c': project.color } as React.CSSProperties}
+                      className="size-2.5 shrink-0 rounded-full bg-(--c)"
+                    />
+                    <InlineRename
+                      value={project.name}
+                      maxLength={64}
+                      aria-label="Project name"
+                      className="h-6 text-sm"
+                      onSubmit={name => rename(project, name)}
+                      onCancel={() => setRenamingId(null)}
+                    />
+                  </div>
+                ) : (
                 <SidebarMenuButton
                   href={`/projects/${project.id}`}
                   isActive={project.id === currentId}
@@ -121,6 +171,10 @@ function ProjectsGroup({ projectsState, onChanged }: {
                   />
                   <span className="truncate">{project.name}</span>
                 </SidebarMenuButton>
+                )}
+                {renameError?.id === project.id && (
+                  <p className="px-2 pb-1 text-xs text-destructive">{renameError.message}</p>
+                )}
                 {/* The count makes room for the actions while the row is hovered or focused */}
                 {counts[project.id] !== undefined && (
                   <SidebarMenuBadge className="transition-opacity md:group-hover/menu-item:opacity-0 md:group-focus-within/menu-item:opacity-0">
@@ -144,6 +198,7 @@ function ProjectsGroup({ projectsState, onChanged }: {
                   <Trash2 />
                 </SidebarMenuAction>
               </SidebarMenuItem>
+              </ContextMenu>
             ))}
         </SidebarMenu>
       </SidebarGroupContent>
