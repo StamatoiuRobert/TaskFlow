@@ -31,6 +31,9 @@ import { deleteProject, getTasksInProject, updateProject } from '@/api/projectAp
 import { ApiError, errorMessage } from '@/api/client'
 import ContextMenu, { type ContextMenuEntry } from '@/components/common/ContextMenu'
 import { MENU_PRIORITY } from '@/lib/contextMenuPriority'
+import { taskDropTarget } from '@/lib/taskDrag'
+import { cn } from '@/lib/utils'
+import { moveTaskToProject } from '@/api/tasksApi'
 import InlineRename from '@/components/common/InlineRename'
 import EditProjectDialog from '@/components/projects/EditProjectDialog'
 import ConfirmDialog from '@/components/common/ConfirmDialog'
@@ -98,6 +101,24 @@ function ProjectsGroup({ projectsState, onChanged }: {
     }
   }
 
+  // ── Drop a dragged task card on a project: it moves there ──
+  const [dropOverId, setDropOverId] = useState<number | null>(null)
+
+  const projectDropProps = (project: ProjectResponse) =>
+    taskDropTarget(
+      d => d.projectId !== project.id,
+      async d => {
+        setRenameError(null)
+        try {
+          await moveTaskToProject(d.taskId, project.id)
+          onChanged()   // counts change, and the open board refetches without the task
+        } catch (err) {
+          setRenameError({ id: project.id, message: `Couldn't move the task: ${errorMessage(err)}` })
+        }
+      },
+      over => setDropOverId(id => (over ? project.id : id === project.id ? null : id)),
+    )
+
   const projectMenu = (project: ProjectResponse): ContextMenuEntry[] => [
     { label: 'Open', icon: FolderOpen, onSelect: () => navigate(`/projects/${project.id}`) },
     { label: 'Rename', icon: TextCursorInput, onSelect: () => { setRenameError(null); setRenamingId(project.id) } },
@@ -140,7 +161,11 @@ function ProjectsGroup({ projectsState, onChanged }: {
 
           {!loading && !error &&
             projects.map(project => (
-              <ContextMenu key={project.id} items={() => projectMenu(project)} disabled={renamingId === project.id} priority={MENU_PRIORITY.project} className="rounded-md">
+              <ContextMenu key={project.id} items={() => projectMenu(project)} disabled={renamingId === project.id}
+                priority={MENU_PRIORITY.project}
+                className={cn('rounded-md', dropOverId === project.id && 'bg-sidebar-accent ring-2 ring-sidebar-ring')}
+                wrapperProps={projectDropProps(project)}
+              >
               <SidebarMenuItem>
                 {renamingId === project.id ? (
                   // Rename in place: the name becomes a text field (Enter saves, Escape cancels)

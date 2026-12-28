@@ -54,14 +54,16 @@ type Props = {
     /** Element that wraps the children and receives the right-click: div (default) or span for inline things. */
     as?: "div" | "span";
     className?: string;
+    /** Extra attributes/handlers for the wrapper element (e.g. drag-and-drop). Kept when the menu is off. */
+    wrapperProps?: React.HTMLAttributes<HTMLElement> & { draggable?: boolean };
 };
 
-export default function ContextMenu({ items, children, disabled, priority = 0, as: Tag = "div", className }: Props) {
+export default function ContextMenu({ items, children, disabled, priority = 0, as: Tag = "div", className, wrapperProps }: Props) {
     const outer = useContext(MenuPriorityContext);
 
     // Quiet when turned off, or when a menu around this one outranks it: the right-click then
     // bubbles up to that menu. Same wrapper either way, so the layout doesn't jump.
-    if (disabled || outer > priority) return <Tag className={className}>{children}</Tag>;
+    if (disabled || outer > priority) return <Tag {...wrapperProps} className={className}>{children}</Tag>;
 
     const entries = typeof items === "function" ? items() : items;
 
@@ -69,7 +71,8 @@ export default function ContextMenu({ items, children, disabled, priority = 0, a
         <ContextMenuTrigger>
             {/* React Aria's trigger must be a focusable DOM element: tabIndex 0 lets keyboard users reach it */}
             <Pressable>
-                <Tag tabIndex={0} className={cn("rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring/50", className)}>
+                {/* draggable on this element also stops React Aria from cancelling the native drag on mousedown */}
+                <Tag {...wrapperProps} tabIndex={0} className={cn("rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring/50", className)}>
                     {/* React Aria merges every PressResponder with the ones around it, so without this
                         an inner trigger would also carry the outer menus' right-click handler and one
                         right-click would open them all. Clearing it here keeps each menu to itself. */}

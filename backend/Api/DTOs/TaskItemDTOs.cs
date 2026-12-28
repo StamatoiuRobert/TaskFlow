@@ -22,6 +22,11 @@ public record UpdateTaskItemStatusRequest(
     [Required] TaskItemStatus? Status
 );
 
+// PATCH /api/tasks/{id}/project: moves the task to another of the caller's projects.
+public record UpdateTaskItemProjectRequest(
+    [Required] int? ProjectId
+);
+
 // PUT /api/tasks/{id}: replaces every editable field.
 // Description null → empty; DueDate null → no due date; TagIds replaces the whole tag set ([] removes all).
 public record UpdateTaskItemRequest(

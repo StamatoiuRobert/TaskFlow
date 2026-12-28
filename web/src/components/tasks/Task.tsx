@@ -12,28 +12,12 @@ import {
     CardTitle
 } from "@/components/ui/card"
 import Tag from "./Tag";
-import {
-    StatusTodo, StatusInProgress, StatusDone,
-    PriorityLow, PriorityMedium, PriorityHigh,
-} from "./TaskPills";
-import { TaskStatus, TaskPriority } from "@/types/enums";
+import { PriorityPill, StatusPill } from "./TaskPills";
 import type { Task as TaskType } from "@/types/task";
 import type { Tag as TagType } from "@/types/tag";
 import ContextMenu, { type ContextMenuEntry } from "@/components/common/ContextMenu";
 import InlineRename from "@/components/common/InlineRename";
 import { MENU_PRIORITY } from "@/lib/contextMenuPriority";
-
-const statusPill: Record<TaskStatus, React.ReactNode> = {
-    [TaskStatus.Todo]:       <StatusTodo />,
-    [TaskStatus.InProgress]: <StatusInProgress />,
-    [TaskStatus.Done]:       <StatusDone />,
-};
-
-const priorityPill: Record<TaskPriority, React.ReactNode> = {
-    [TaskPriority.Low]:    <PriorityLow />,
-    [TaskPriority.Medium]: <PriorityMedium />,
-    [TaskPriority.High]:   <PriorityHigh />,
-};
 
 type TaskCardProps = React.ComponentProps<typeof Card> & {
     task: TaskType,
@@ -51,14 +35,26 @@ type TaskCardProps = React.ComponentProps<typeof Card> & {
     renamingTagId?: number | null,
     onTagRename?: (tag: TagType, name: string) => void,
     onTagRenameCancel?: () => void,
+    /** Drag handlers for the card. When given (and not renaming), the card can be dragged. */
+    dragProps?: Pick<React.HTMLAttributes<HTMLElement>, "onDragStart" | "onDragEnd">,
+    /** Hidden while it is being dragged (the small preview stands in for it). */
+    dragging?: boolean,
 }
 
 export default function Task({
     task, onEdit, onDelete, menu, tagMenu, renaming, onRename, onRenameCancel,
-    renamingTagId, onTagRename, onTagRenameCancel, ...cardProps
+    renamingTagId, onTagRename, onTagRenameCancel, dragProps, dragging, ...cardProps
 }: TaskCardProps) {
+    const draggable = !!dragProps && !renaming && renamingTagId == null;
     return (
-        <ContextMenu items={menu ?? []} disabled={!menu || renaming} priority={MENU_PRIORITY.task}>
+        <ContextMenu
+            items={menu ?? []}
+            disabled={!menu || renaming}
+            priority={MENU_PRIORITY.task}
+            // display:none rather than unmounting: removing the dragged element would cancel the drag
+            className={dragging ? "hidden" : undefined}
+            wrapperProps={draggable ? { draggable: true, ...dragProps } : undefined}
+        >
         <Card {...cardProps}>
             <CardHeader>
                 <CardTitle className="text-xl font-semibold leading-tight">
@@ -75,8 +71,8 @@ export default function Task({
                     )}
                 </CardTitle>
                 <CardAction className="flex items-center gap-1.5">
-                    {priorityPill[task.priority]}
-                    {statusPill[task.status]}
+                    <PriorityPill priority={task.priority} />
+                    <StatusPill status={task.status} />
                     {onEdit && (
                         <Button variant="ghost" size="icon-xs" onPress={onEdit} aria-label={`Edit ${task.name}`}>
                             <Pencil />

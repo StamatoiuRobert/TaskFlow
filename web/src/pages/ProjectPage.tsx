@@ -13,6 +13,9 @@ import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import Task from '@/components/tasks/Task'
+import TaskDragPreview from '@/components/tasks/TaskDragPreview'
+import { endTaskDrag, startTaskDrag, taskDropTarget } from '@/lib/taskDrag'
+import { cn } from '@/lib/utils'
 import EditTaskDialog, { type TaskDialogTarget } from '@/components/tasks/EditTaskDialog'
 import ConfirmDialog from '@/components/common/ConfirmDialog'
 import ContextMenu, { type ContextMenuEntry } from '@/components/common/ContextMenu'
@@ -227,6 +230,41 @@ function ProjectBoard({ projectId }: { projectId: number }) {
     ]
   }
 
+  // ── Drag and drop ───────────────────────────────────────
+  // Onto another column: status changes. Onto a project in the sidebar: see AppLayout.
+  const [drag, setDrag] = useState<{ task: TaskResponse; start: { x: number; y: number } } | null>(null)
+  const [overColumn, setOverColumn] = useState<TaskStatus | null>(null)
+  const cardDragProps = (t: TaskResponse) => ({
+    onDragStart: (e: React.DragEvent) => {
+      const start = { x: e.clientX, y: e.clientY }
+      startTaskDrag(e, { taskId: t.id, projectId }, () => setDrag({ task: t, start }))
+    },
+    onDragEnd: () => endDrag(),
+  })
+
+  const endDrag = () => {
+    endTaskDrag()
+    setDrag(null)
+    setOverColumn(null)
+  }
+
+  const columnDropProps = (status: TaskStatus) =>
+    taskDropTarget(
+      d => d.projectId === projectId && data?.tasks.find(t => t.id === d.taskId)?.status !== status,
+      d => {
+        endDrag()   // the card moves to another column and remounts, so its dragend may never arrive
+        const task = data?.tasks.find(t => t.id === d.taskId)
+        if (!task) return
+        // Move it right away; put it back if the server says no
+        replaceTask({ ...task, status })
+        setActionError(null)
+        changeTaskStatus(task.id, status)
+          .then(replaceTask)
+          .catch(e => { replaceTask(task); setActionError(errorMessage(e)) })
+      },
+      over => setOverColumn(over ? status : c => (c === status ? null : c)),
+    )
+
   const columnMenu = (status: TaskStatus): ContextMenuEntry[] => [
     { label: `New task in “${taskStatusLabels[status]}”`, icon: Plus, onSelect: () => newTask(status) },
   ]
@@ -318,8 +356,19 @@ function ProjectBoard({ projectId }: { projectId: number }) {
           {COLUMNS.map(column => {
             const tasks = visibleTasks.filter(t => t.status === column.status)
             return (
-              <ContextMenu key={column.status} items={() => columnMenu(column.status)} disabled={!data} priority={MENU_PRIORITY.column}>
-              <section className="flex flex-col gap-3 rounded-xl bg-muted/50 p-3">
+              <ContextMenu
+                key={column.status}
+                items={() => columnMenu(column.status)}
+                disabled={!data}
+                priority={MENU_PRIORITY.column}
+                wrapperProps={columnDropProps(column.status)}
+              >
+              <section
+                className={cn(
+                  'flex flex-col gap-3 rounded-xl bg-muted/50 p-3 transition-colors',
+                  overColumn === column.status && 'bg-primary/10 ring-2 ring-primary/50',
+                )}
+              >
                 <div className="flex items-center gap-2 px-1">
                   <Badge variant={column.variant}>
                     {column.done && <CircleCheck />}
@@ -362,6 +411,8 @@ function ProjectBoard({ projectId }: { projectId: number }) {
                     onTagRenameCancel={() => setRenamingTag(null)}
                     onRename={name => { setRenamingId(null); updateFields(t, { name }) }}
                     onRenameCancel={() => setRenamingId(null)}
+                    dragProps={cardDragProps(t)}
+                    dragging={drag?.task.id === t.id}
                     size="sm"
                     className="shadow-sm"
                   />
@@ -373,6 +424,14 @@ function ProjectBoard({ projectId }: { projectId: number }) {
         </div>
       )}
 
+      {drag && (
+        <TaskDragPreview
+          name={drag.task.name}
+          status={drag.task.status}
+          priority={drag.task.priority}
+          start={drag.start}
+        />
+      )}
       <EditTaskDialog
         target={dialog}
         allTags={data?.tags ?? []}

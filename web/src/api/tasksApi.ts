@@ -43,6 +43,15 @@ export async function changeTaskStatus(taskId: number, newStatus: Enums.TaskStat
     );
 }
 
+export async function moveTaskToProject(taskId: number, projectId: number): Promise<Task.TaskResponse>{
+    return await sendHTTPRequest<Task.TaskResponse>(`/tasks/${taskId}/project`,
+        {
+            method: "PATCH",
+            body: JSON.stringify({ projectId })
+        }
+    );
+}
+
 export async function addTagToTask(taskId: number, tagId: number): Promise<void>{
     return await sendHTTPRequest<void>(
         `/tasks/${taskId}/tags/${tagId}`,

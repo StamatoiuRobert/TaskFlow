@@ -104,6 +104,25 @@ public class TaskItemController(AppDatabaseContext db): ControllerBase
         );
     }
 
+    [HttpPatch("{taskId:int}/project")]
+    public async Task<ActionResult<TaskItemResponse>> PatchTaskProject(int taskId, UpdateTaskItemProjectRequest req, CancellationToken ct)
+    {
+        var taskItem = await db.Tasks
+                .FirstOrDefaultAsync(t => t.Id == taskId && t.OwnerId == CurrentUserId, ct);
+        if(taskItem is null) return NotFound();
+
+        if(!await db.Projects.AnyAsync(p => p.Id == req.ProjectId && p.OwnerId == CurrentUserId, ct))
+            return BadRequest("Project does not exist.");
+
+        taskItem.ProjectId = req.ProjectId!.Value;
+        await db.SaveChangesAsync(ct);
+
+        return taskItem.ToResponse(
+            tagIds:     await LoadTagIds(taskItem.Id, ct),
+            commentIds: await LoadCommentIds(taskItem.Id, ct)
+        );
+    }
+
     [HttpDelete("{taskId:int}")]
     public async Task<ActionResult> DeleteTask(int taskId, CancellationToken ct)
     {

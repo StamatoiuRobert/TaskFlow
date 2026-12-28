@@ -15,3 +15,26 @@ export const StatusDone       = () => <Tag name={taskStatusLabels[TaskStatus.Don
 export const PriorityLow    = () => <Tag name={taskPriorityLabels[TaskPriority.Low]}    color="#a3e635" />;
 export const PriorityMedium = () => <Tag name={taskPriorityLabels[TaskPriority.Medium]} color="#f59e0b" />;
 export const PriorityHigh   = () => <Tag name={taskPriorityLabels[TaskPriority.High]}   color="#ef4444" />;
+
+// ── By value ────────────────────────────────────────────
+const statusPills = {
+    [TaskStatus.Todo]:       StatusTodo,
+    [TaskStatus.InProgress]: StatusInProgress,
+    [TaskStatus.Done]:       StatusDone,
+};
+
+const priorityPills = {
+    [TaskPriority.Low]:    PriorityLow,
+    [TaskPriority.Medium]: PriorityMedium,
+    [TaskPriority.High]:   PriorityHigh,
+};
+
+export const StatusPill = ({ status }: { status: TaskStatus }) => {
+    const Pill = statusPills[status];
+    return <Pill />;
+};
+
+export const PriorityPill = ({ priority }: { priority: TaskPriority }) => {
+    const Pill = priorityPills[priority];
+    return <Pill />;
+};
