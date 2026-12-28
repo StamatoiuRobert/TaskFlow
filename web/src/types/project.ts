@@ -1,3 +1,5 @@
+import type { Task } from "./task"
+
 interface CreateProjectRequest {
     name: string,
     description?: string | null,
@@ -19,9 +21,19 @@ interface ProjectResponse{
     ownerId: number
 }
 
+type Project = {
+    name: string,
+    description: string,
+    color: string,
+    createdAt: string,
+    ownerId: number,
+    tasks: Task[]
+}
+
 
 export type {
     CreateProjectRequest,
     PutProjectRequest,
-    ProjectResponse
+    ProjectResponse,
+    Project
 }

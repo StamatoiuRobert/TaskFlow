@@ -14,6 +14,7 @@ import { Link, useNavigate } from "react-router";
 import { LogIn } from "lucide-react";
 import PasswordField from "@/components/forms/PasswordField";
 import FormField from "@/components/forms/FormField";
+import ThemeToggle from "@/components/common/ThemeToggle";
 
 type FieldName = "email" | "password";
 type FieldErrors = Partial<Record<FieldName, string>>;
@@ -102,6 +103,7 @@ export default function SignInPage(){
             <CardFooter>
                 Don't have an account?
                 <Link to="/sign-up" className="text-link hover:text-link-focused underline-offset-4 hover:underline focus-visible:text-link-focused">Sign up today!</Link>
+                <ThemeToggle className="ml-auto" />
             </CardFooter>
         </Card>
     );

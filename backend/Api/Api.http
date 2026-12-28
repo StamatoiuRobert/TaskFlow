@@ -231,8 +231,18 @@ Content-Type: application/json
 
 @taskId = {{createTask.response.body.$.id}}
 
-### Create task without a project, using defaults: 201 (status 0, priority 1, projectId null)
-# @name createLooseTask
+### Create task using defaults: 201 (status 0, priority 1)
+# @name createDefaultsTask
+POST {{baseUrl}}/api/tasks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Task with defaults",
+  "projectId": {{projectId}}
+}
+
+### Create task without a project: 400 (projectId is required)
 POST {{baseUrl}}/api/tasks
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -408,12 +418,12 @@ Authorization: Bearer {{token}}
 # DELETES
 ###############################################################################
 
-### Delete the loose task: 204
-DELETE {{baseUrl}}/api/tasks/{{createLooseTask.response.body.$.id}}
+### Delete the defaults task: 204
+DELETE {{baseUrl}}/api/tasks/{{createDefaultsTask.response.body.$.id}}
 Authorization: Bearer {{token}}
 
 ### Delete it again: 404
-DELETE {{baseUrl}}/api/tasks/{{createLooseTask.response.body.$.id}}
+DELETE {{baseUrl}}/api/tasks/{{createDefaultsTask.response.body.$.id}}
 Authorization: Bearer {{token}}
 
 ### Delete the test task: 204

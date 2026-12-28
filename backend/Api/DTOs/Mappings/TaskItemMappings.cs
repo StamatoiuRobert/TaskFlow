@@ -19,7 +19,7 @@ public static class TaskItemMappings
         Status = r.Status,
         Priority = r.Priority,
         DueDate = r.DueDate,
-        ProjectId = r.ProjectId,
+        ProjectId = r.ProjectId!.Value,   // [Required] guarantees it has a value
         OwnerId = ownerId,
     };
 

@@ -9,6 +9,6 @@ public class TaskItem
     public TaskItemPriority Priority { get; set;}
     public DateTimeOffset? DueDate {get; set;} = null;
     public DateTimeOffset CreatedAt{get; set;} = DateTimeOffset.UtcNow;
-    public int? ProjectId {get; set;} = null;
+    public int ProjectId {get; set;}
     public int OwnerId {get; set;}
 }

@@ -1,16 +1,264 @@
-import { NavLink, Outlet } from 'react-router'
+import type React from 'react'
+import { useEffect, useState } from 'react'
+import { Outlet, useHref, useMatch, useNavigate } from 'react-router'
+import { RouterProvider as AriaRouterProvider } from 'react-aria-components'
+import { ListTodo, LogOut, Pencil, Plus, RotateCw, Trash2 } from 'lucide-react'
+
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Button } from '@/components/ui/button'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupAction,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuAction,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuSkeleton,
+  SidebarProvider,
+  SidebarRail,
+} from '@/components/ui/sidebar'
+import { useProjects } from '@/hooks/useProjects'
+import type { AppLayoutContext } from '@/hooks/useAppLayout'
+import { deleteProject, getTasksInProject } from '@/api/projectApis'
+import EditProjectDialog from '@/components/projects/EditProjectDialog'
+import ConfirmDialog from '@/components/common/ConfirmDialog'
+import ThemeToggle from '@/components/common/ThemeToggle'
+import { getValidStoredToken } from '@/lib/auth'
+import type { ProjectResponse } from '@/types/project'
+
+// Task count per project, for the badges. One request per project: fine for a handful of projects.
+function useTaskCounts(projects: ProjectResponse[]) {
+  const [counts, setCounts] = useState<Record<number, number>>({})
+
+  useEffect(() => {
+    let cancelled = false
+    Promise.all(
+      projects.map(p =>
+        getTasksInProject(p.id)
+          .then(tasks => [p.id, tasks.length] as const)
+          .catch(() => null)),   // a failed count just shows no badge
+    ).then(results => {
+      if (cancelled) return
+      setCounts(Object.fromEntries(results.filter(r => r !== null)))
+    })
+    return () => { cancelled = true }
+  }, [projects])
+
+  return counts
+}
+
+function ProjectsGroup({ projectsState, onChanged }: {
+  projectsState: ReturnType<typeof useProjects>
+  onChanged: () => void
+}) {
+  const { projects, loading, error, refetch } = projectsState
+  const counts = useTaskCounts(projects)
+  const match = useMatch('/projects/:projectId')
+  const currentId = match ? Number(match.params.projectId) : null
+  const navigate = useNavigate()
+
+  const [editing, setEditing] = useState<ProjectResponse | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<ProjectResponse | null>(null)
+
+  const confirmDelete = async () => {
+    const project = deleting!
+    await deleteProject(project.id)
+    setDeleting(null)
+    if (project.id === currentId) navigate('/')   // its board is gone
+    onChanged()
+  }
+
+  return (
+    <SidebarGroup>
+      <SidebarGroupLabel>Projects</SidebarGroupLabel>
+      <SidebarGroupAction type="button" onClick={() => setEditing('new')} aria-label="New project" title="New project">
+        <Plus />
+      </SidebarGroupAction>
+      <SidebarGroupContent>
+        <SidebarMenu>
+          {loading &&
+            Array.from({ length: 4 }).map((_, i) => (
+              <SidebarMenuItem key={i}>
+                <SidebarMenuSkeleton showIcon />
+              </SidebarMenuItem>
+            ))}
+
+          {!loading && error && (
+            <SidebarMenuItem>
+              <SidebarMenuButton onClick={refetch} tooltip="Retry" className="text-destructive">
+                <RotateCw />
+                <span>Couldn't load projects. Retry</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
+
+          {!loading && !error && projects.length === 0 && (
+            <p className="px-2 py-1.5 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
+              No projects yet.
+            </p>
+          )}
+
+          {!loading && !error &&
+            projects.map(project => (
+              <SidebarMenuItem key={project.id}>
+                <SidebarMenuButton
+                  href={`/projects/${project.id}`}
+                  isActive={project.id === currentId}
+                  tooltip={project.name}
+                >
+                  {/* Colour dot: the project's colour, via a CSS variable so it can change at runtime */}
+                  <span
+                    style={{ '--c': project.color } as React.CSSProperties}
+                    className="size-2.5 shrink-0 rounded-full bg-(--c)"
+                  />
+                  <span className="truncate">{project.name}</span>
+                </SidebarMenuButton>
+                {/* The count makes room for the actions while the row is hovered or focused */}
+                {counts[project.id] !== undefined && (
+                  <SidebarMenuBadge className="transition-opacity md:group-hover/menu-item:opacity-0 md:group-focus-within/menu-item:opacity-0">
+                    {counts[project.id]}
+                  </SidebarMenuBadge>
+                )}
+                <SidebarMenuAction
+                  showOnHover
+                  onPress={() => setEditing(project)}
+                  aria-label={`Edit ${project.name}`}
+                  className="right-7"
+                >
+                  <Pencil />
+                </SidebarMenuAction>
+                <SidebarMenuAction
+                  showOnHover
+                  onPress={() => setDeleting(project)}
+                  aria-label={`Delete ${project.name}`}
+                  className="hover:text-destructive"
+                >
+                  <Trash2 />
+                </SidebarMenuAction>
+              </SidebarMenuItem>
+            ))}
+        </SidebarMenu>
+      </SidebarGroupContent>
+
+      <EditProjectDialog
+        project={editing}
+        onClose={() => setEditing(null)}
+        onSaved={saved => {
+          const created = editing === 'new'
+          setEditing(null)
+          onChanged()
+          if (created) navigate(`/projects/${saved.id}`)   // open the new project's board
+        }}
+      />
+      <ConfirmDialog
+        isOpen={deleting !== null}
+        title="Delete project?"
+        description={
+          <>
+            <strong className="text-foreground">{deleting?.name}</strong> and all of its tasks
+            {deleting && counts[deleting.id] !== undefined ? ` (${counts[deleting.id]})` : ''} will be
+            deleted. This can't be undone.
+          </>
+        }
+        confirmLabel="Delete project"
+        onConfirm={confirmDelete}
+        onClose={() => setDeleting(null)}
+      />
+    </SidebarGroup>
+  )
+}
+
+function UserFooter() {
+  const navigate = useNavigate()
+  const email = getValidStoredToken()?.email ?? ''
+  const name = email.split('@')[0]
+  const initials = name.slice(0, 2).toUpperCase() || '?'
+
+  const signOut = () => {
+    localStorage.removeItem('token')
+    navigate('/sign-in')
+  }
+
+  return (
+    <div className="flex items-center gap-2 px-2 py-1.5 group-data-[collapsible=icon]:px-0">
+      <Avatar>
+        <AvatarFallback>{initials}</AvatarFallback>
+      </Avatar>
+      <div className="flex min-w-0 flex-1 flex-col text-sm leading-tight group-data-[collapsible=icon]:hidden">
+        <span className="truncate font-medium">{name}</span>
+        <span className="truncate text-xs text-muted-foreground">{email}</span>
+      </div>
+      <ThemeToggle className="group-data-[collapsible=icon]:hidden" />
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={signOut}
+        aria-label="Sign out"
+        className="group-data-[collapsible=icon]:hidden"
+      >
+        <LogOut />
+      </Button>
+    </div>
+  )
+}
 
 export default function AppLayout() {
+  const navigate = useNavigate()
+  const projectsState = useProjects()
+  const [projectsVersion, setProjectsVersion] = useState(0)
+
+  const context: AppLayoutContext = {
+    reloadProjects: projectsState.reload,
+    projectsVersion,
+  }
+  const onProjectsChanged = () => {
+    projectsState.reload()
+    setProjectsVersion(v => v + 1)
+  }
+
+  // The sidebar's links are React Aria links (href, not asChild). This makes them navigate
+  // through React Router instead of reloading the page.
   return (
-    <div className="min-h-svh">
-      <header className="border-b">
-        <nav className="mx-auto flex max-w-5xl gap-4 p-4">
-          <NavLink to="/" className="font-semibold">
-            TaskFlow
-          </NavLink>
-        </nav>
-      </header>
-      <Outlet />
-    </div>
+    <AriaRouterProvider navigate={navigate} useHref={useHref}>
+      <SidebarProvider>
+        <Sidebar collapsible="icon">
+          <SidebarHeader>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton href="/" size="lg" tooltip="TaskFlow">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                    <ListTodo className="size-4" />
+                  </span>
+                  <span className="font-semibold">TaskFlow</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarHeader>
+
+          <SidebarContent>
+            <ProjectsGroup projectsState={projectsState} onChanged={onProjectsChanged} />
+          </SidebarContent>
+
+          <SidebarFooter>
+            <UserFooter />
+          </SidebarFooter>
+
+          <SidebarRail />
+        </Sidebar>
+
+        {/* Each page draws its own header (with the SidebarTrigger), like the preview */}
+        <SidebarInset>
+          <Outlet context={context} />
+        </SidebarInset>
+      </SidebarProvider>
+    </AriaRouterProvider>
   )
 }

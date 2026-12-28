@@ -18,6 +18,19 @@ export async function createProject(req: Project.CreateProjectRequest): Promise<
     });
 }
 
+/** PUT: replaces name, description and colour. 409 if another of your projects has the name. */
+export async function updateProject(projectId: number, req: Project.PutProjectRequest): Promise<Project.ProjectResponse>{
+    return sendHTTPRequest<Project.ProjectResponse>( `/projects/${projectId}`, {
+        method: "PUT",
+        body: JSON.stringify(req)
+    });
+}
+
+/** Deletes the project and, through the database cascade, all of its tasks. */
+export async function deleteProject(projectId: number): Promise<void>{
+    return sendHTTPRequest<void>( `/projects/${projectId}`, { method: "DELETE" });
+}
+
 export async function getTasksInProject(
     projectId: number,
     filters: { status?: Enum.TaskStatus; tagId?: number; priority?: Enum.TaskPriority } = {}

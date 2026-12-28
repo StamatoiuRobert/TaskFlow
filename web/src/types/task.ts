@@ -2,14 +2,16 @@ import {
     TaskStatus, 
     TaskPriority
 } from "./enums";
+import type { Tag } from "./tag";
+import type { Comment } from "./comment";
 
 interface CreateTaskRequest{
-    name: string, 
+    name: string,
     description?: string,
     status?: TaskStatus ,
     priority?: TaskPriority,
     dueDate?: string | null,
-    projectId?: number | null,
+    projectId: number,
     tagIds?: number[] | null,
 }
 
@@ -34,10 +36,21 @@ interface TaskResponse{
     priority: TaskPriority,
     dueDate?: string | null,
     createdAt: string,
-    projectId?: number | null,
+    projectId: number,
     ownerId: number,
     tagIds: number[],
     commentIds: number[]
+}
+
+type Task = {
+    name: string,
+    description?: string
+    status: TaskStatus,
+    priority: TaskPriority,
+    dueDate?: string,
+    createdAt: string,
+    tags: Tag[],
+    comments: Comment[]
 }
 
 export type {
@@ -45,4 +58,5 @@ export type {
     UpdateTaskRequest,
     UpdateTaskStatusRequest,
     TaskResponse,
+    Task
 }

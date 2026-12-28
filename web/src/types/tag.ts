@@ -14,9 +14,15 @@ interface TagResponse{
     color: string
 }
 
+type Tag = {
+    name: string,
+    color: string
+}
+
 
 export type {
     CreateTagRequest,
     UpdateTagRequest,
-    TagResponse
+    TagResponse,
+    Tag
 }

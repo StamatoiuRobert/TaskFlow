@@ -35,8 +35,7 @@ public class TaskItemController(AppDatabaseContext db): ControllerBase
     public async Task<ActionResult<TaskItemResponse>> CreateTaskItem(CreateTaskItemRequest req, CancellationToken ct)
     {
         // A task may only be put into one of the caller's own projects
-        if(req.ProjectId is not null &&
-           !await db.Projects.AnyAsync(p => p.Id == req.ProjectId && p.OwnerId == CurrentUserId, ct))
+        if(!await db.Projects.AnyAsync(p => p.Id == req.ProjectId && p.OwnerId == CurrentUserId, ct))
             return NotFound("Project not found.");
 
         var tagIds = req.TagIds?.Distinct().ToList() ?? [];
