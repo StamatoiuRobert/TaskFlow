@@ -204,6 +204,7 @@ function ProjectBoard({ projectId }: { projectId: number }) {
         target={dialog}
         allTags={data?.tags ?? []}
         onClose={() => setDialog(null)}
+        onTagCreated={tag => setData(d => d && { ...d, tags: [...d.tags, tag] })}
         onSaved={onSaved}
       />
       <ConfirmDialog

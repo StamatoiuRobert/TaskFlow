@@ -1,11 +1,12 @@
 import type React from "react";
-import { useState } from "react";
-import { Check } from "lucide-react";
+import { useRef, useState } from "react";
+import { Check, Plus } from "lucide-react";
 
 import { Dialog, DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import FormField from "@/components/forms/FormField";
+import CreateTagDialog from "./CreateTagDialog";
 import { createTask, updateTask } from "@/api/tasksApi";
 import { errorMessage, getValidationErrors, mapValidationErrors } from "@/api/client";
 import {
@@ -45,7 +46,7 @@ function TogglePill({ color, selected, onToggle, children }: {
             onClick={onToggle}
             style={{ "--c": color } as React.CSSProperties}
             className={cn(
-                "inline-flex items-center gap-1 rounded-full border border-(--c) px-2.5 py-0.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex shrink-0 items-center whitespace-nowrap gap-1 rounded-full border border-(--c) px-2.5 py-0.5 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 selected ? "bg-(--c) text-white [text-shadow:0_0_2px_rgb(0_0_0/0.5)]" : "text-foreground hover:bg-(--c)/15",
             )}
         >
@@ -79,10 +80,12 @@ type Props = {
     onClose: () => void;
     /** Called with the server's version of the task, after an edit or a create. */
     onSaved: (task: TaskResponse) => void;
+    /** Called when a tag is created from the pop-up, so the page can add it to its list. */
+    onTagCreated?: (tag: TagResponse) => void;
 };
 
 /** Create / edit pop-up, with the shared pop-up animation and dark backdrop (lib/popup.ts). */
-export default function EditTaskDialog({ target, allTags, onClose, onSaved }: Props) {
+export default function EditTaskDialog({ target, allTags, onClose, onSaved, onTagCreated }: Props) {
     return (
         <Dialog
             isOpen={target !== null}
@@ -97,14 +100,16 @@ export default function EditTaskDialog({ target, allTags, onClose, onSaved }: Pr
                     target={target}
                     allTags={allTags}
                     onSaved={onSaved}
+                    onTagCreated={onTagCreated}
                 />
             )}
         </Dialog>
     );
 }
 
-function EditTaskForm({ target, allTags, onSaved }: {
-    target: NonNullable<TaskDialogTarget>; allTags: TagResponse[]; onSaved: (t: TaskResponse) => void
+function EditTaskForm({ target, allTags, onSaved, onTagCreated }: {
+    target: NonNullable<TaskDialogTarget>; allTags: TagResponse[]; onSaved: (t: TaskResponse) => void;
+    onTagCreated?: (tag: TagResponse) => void
 }) {
     const task = target.mode === "edit" ? target.task : null;
     const originalDate = task?.dueDate ? task.dueDate.slice(0, 10) : "";
@@ -123,6 +128,30 @@ function EditTaskForm({ target, allTags, onSaved }: {
 
     const toggleTag = (id: number) =>
         setTagIds(ids => ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]);
+
+    // Tags shown in the row: the board's list plus any created from this pop-up
+    const [tags, setTags] = useState<TagResponse[]>(allTags);
+    const [creatingTag, setCreatingTag] = useState(false);
+    const tagRowRef = useRef<HTMLDivElement>(null);
+
+    // A new tag is added to the row, selected, and scrolled into view (it sits just before the +)
+    const tagCreated = (tag: TagResponse) => {
+        setTags(ts => [...ts, tag]);
+        setTagIds(ids => [...ids, tag.id]);
+        setCreatingTag(false);
+        onTagCreated?.(tag);
+        requestAnimationFrame(() => {
+            const row = tagRowRef.current;
+            if (row) row.scrollLeft = row.scrollWidth;
+        });
+    };
+
+    // Mouse wheels only scroll vertically: turn that into sideways scrolling while over the row
+    const scrollTagsWithWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+        const row = e.currentTarget;
+        if (row.scrollWidth <= row.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+        row.scrollLeft += e.deltaY;
+    };
 
     const submit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -220,14 +249,41 @@ function EditTaskForm({ target, allTags, onSaved }: {
                 error={fieldErrors.dueDate}
             />
 
-            <Section label="Tags" error={fieldErrors.tagIds}>
-                {allTags.length === 0 && <span className="text-xs text-muted-foreground">No tags yet.</span>}
-                {allTags.map(tag => (
-                    <TogglePill key={tag.id} color={tag.color} selected={tagIds.includes(tag.id)} onToggle={() => toggleTag(tag.id)}>
-                        {tag.name}
-                    </TogglePill>
-                ))}
-            </Section>
+            <div className="flex min-w-0 flex-col gap-1.5">
+                <div className="flex items-baseline justify-between">
+                    <span className="text-sm font-medium">Tags</span>
+                    {fieldErrors.tagIds && <span className="text-xs text-destructive">{fieldErrors.tagIds}</span>}
+                </div>
+                {/* One row that scrolls sideways (trackpad, shift+wheel, or the plain wheel: see onWheel).
+                    py/px leave room for the focus rings, which overflow-x-auto would otherwise clip. */}
+                <div
+                    ref={tagRowRef}
+                    onWheel={scrollTagsWithWheel}
+                    className="flex gap-1.5 overflow-x-auto scroll-smooth px-0.5 py-1 [scrollbar-width:thin]"
+                >
+                    {tags.map(tag => (
+                        <TogglePill key={tag.id} color={tag.color} selected={tagIds.includes(tag.id)} onToggle={() => toggleTag(tag.id)}>
+                            {tag.name}
+                        </TogglePill>
+                    ))}
+                    <button
+                        type="button"
+                        onClick={() => setCreatingTag(true)}
+                        aria-label="New tag"
+                        title="New tag"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-dashed border-muted-foreground/50 px-2.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors outline-none hover:border-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                        <Plus className="size-3" />
+                        {tags.length === 0 && "New tag"}
+                    </button>
+                </div>
+            </div>
+
+            <CreateTagDialog
+                isOpen={creatingTag}
+                onClose={() => setCreatingTag(false)}
+                onCreated={tagCreated}
+            />
 
             <DialogFooter>
                 <DialogClose isDisabled={saving}>Cancel</DialogClose>
