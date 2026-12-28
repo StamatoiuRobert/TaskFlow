@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router'
 import AppLayout from '@/components/layout/AppLayout'
 import HomePage from '@/pages/HomePage'
+import ProjectPage from '@/pages/ProjectPage'
 import NotFoundPage from '@/pages/NotFoundPage'
 import SignInPage from '@/pages/SignInPage'
 import SignUpPage from '@/pages/SignUpPage'
@@ -21,6 +22,7 @@ export const router = createBrowserRouter([
     loader: requireAuth,   // every child route requires a valid token
     children: [
       { index: true, element: <HomePage /> },
+      { path: 'projects/:projectId', element: <ProjectPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

@@ -18,6 +18,11 @@ export async function loginUser(req: User.LoginRequest): Promise<void> {
     localStorage.setItem("token", response.token);
 }
 
+/** The signed-in user. */
+export async function getCurrentUser(): Promise<User.UserResponse>{
+    return await sendHTTPRequest<User.UserResponse>("/user");
+}
+
 export async function deleteUser(): Promise<void>{
     return await sendHTTPRequest<void>("/user", { method: "DELETE" });
 }

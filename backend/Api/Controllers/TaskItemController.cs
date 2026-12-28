@@ -35,8 +35,7 @@ public class TaskItemController(AppDatabaseContext db): ControllerBase
     public async Task<ActionResult<TaskItemResponse>> CreateTaskItem(CreateTaskItemRequest req, CancellationToken ct)
     {
         // A task may only be put into one of the caller's own projects
-        if(req.ProjectId is not null &&
-           !await db.Projects.AnyAsync(p => p.Id == req.ProjectId && p.OwnerId == CurrentUserId, ct))
+        if(!await db.Projects.AnyAsync(p => p.Id == req.ProjectId && p.OwnerId == CurrentUserId, ct))
             return NotFound("Project not found.");
 
         var tagIds = req.TagIds?.Distinct().ToList() ?? [];
@@ -97,6 +96,25 @@ public class TaskItemController(AppDatabaseContext db): ControllerBase
         if(taskItem is null) return NotFound();
 
         req.ApplyTo(taskItem);
+        await db.SaveChangesAsync(ct);
+
+        return taskItem.ToResponse(
+            tagIds:     await LoadTagIds(taskItem.Id, ct),
+            commentIds: await LoadCommentIds(taskItem.Id, ct)
+        );
+    }
+
+    [HttpPatch("{taskId:int}/project")]
+    public async Task<ActionResult<TaskItemResponse>> PatchTaskProject(int taskId, UpdateTaskItemProjectRequest req, CancellationToken ct)
+    {
+        var taskItem = await db.Tasks
+                .FirstOrDefaultAsync(t => t.Id == taskId && t.OwnerId == CurrentUserId, ct);
+        if(taskItem is null) return NotFound();
+
+        if(!await db.Projects.AnyAsync(p => p.Id == req.ProjectId && p.OwnerId == CurrentUserId, ct))
+            return BadRequest("Project does not exist.");
+
+        taskItem.ProjectId = req.ProjectId!.Value;
         await db.SaveChangesAsync(ct);
 
         return taskItem.ToResponse(

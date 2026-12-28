@@ -46,3 +46,14 @@ export function initTheme(router: typeof appRouter) {
 
     router.subscribe(state => applyFromSearch(state.location.search));
 }
+
+/** The theme on screen right now (read from <html>, which index.html and applyTheme keep up to date). */
+export function currentTheme(): Theme {
+    return document.documentElement.classList.contains("dark") ? "dark" : "light";
+}
+
+/** Applies and remembers a theme chosen in the UI (e.g. the theme switch button). */
+export function setTheme(theme: Theme) {
+    applyTheme(theme);
+    localStorage.setItem(STORAGE_KEY, theme);
+}

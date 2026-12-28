@@ -18,6 +18,18 @@ public class UserController(AppDatabaseContext db): ControllerBase
     private int CurrentUserId =>
         int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
+    // The signed-in user (name, email, ...), e.g. for the sidebar's profile footer
+    [HttpGet]
+    public async Task<ActionResult<UserResponse>> GetCurrentUser(CancellationToken ct)
+    {
+        var user = await db.Users
+                        .AsNoTracking()
+                        .FirstOrDefaultAsync(u => u.Id == CurrentUserId, ct);
+        if(user is null)
+            return NotFound();
+        return user.ToResponse();
+    }
+
     [HttpDelete]
     public async Task<ActionResult> DeleteUserAccount(CancellationToken ct)
     {

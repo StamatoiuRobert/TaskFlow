@@ -21,7 +21,11 @@ function useProjects() {
         setAttempt(a => a + 1);
     }
 
-    return { projects, loading, error, refetch };
+    // Fetch again in the background, keeping the current list on screen (no skeletons).
+    // For after an edit or delete, when the list is already there.
+    const reload = () => setAttempt(a => a + 1);
+
+    return { projects, loading, error, refetch, reload };
 }
 
 export { useProjects }

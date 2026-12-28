@@ -12,6 +12,16 @@ export async function createTask(req: Task.CreateTaskRequest): Promise<Task.Task
     );
 }
 
+/** PUT: replaces every editable field, including the whole tag set. */
+export async function updateTask(taskId: number, req: Task.UpdateTaskRequest): Promise<Task.TaskResponse>{
+    return sendHTTPRequest<Task.TaskResponse>(`/tasks/${taskId}`,
+        {
+            method: "PUT",
+            body: JSON.stringify(req)
+        }
+    );
+}
+
 export async function getTaskById(taskId: number): Promise<Task.TaskResponse>{
     return await sendHTTPRequest<Task.TaskResponse>(`/tasks/${taskId}`);
 }
@@ -29,6 +39,15 @@ export async function changeTaskStatus(taskId: number, newStatus: Enums.TaskStat
         {
             method: "PATCH",
             body: JSON.stringify({status: newStatus} as Task.UpdateTaskStatusRequest)
+        }
+    );
+}
+
+export async function moveTaskToProject(taskId: number, projectId: number): Promise<Task.TaskResponse>{
+    return await sendHTTPRequest<Task.TaskResponse>(`/tasks/${taskId}/project`,
+        {
+            method: "PATCH",
+            body: JSON.stringify({ projectId })
         }
     );
 }

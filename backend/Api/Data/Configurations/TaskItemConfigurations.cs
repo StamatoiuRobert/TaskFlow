@@ -23,6 +23,7 @@ public class TaskItemConfigs : IEntityTypeConfiguration<TaskItem>
         e.HasOne<Project>()
         .WithMany()
         .HasForeignKey(t => t.ProjectId)
+        .IsRequired()
         .OnDelete(DeleteBehavior.Cascade);
 
         // Task owner: can't delete a user who still owns tasks
