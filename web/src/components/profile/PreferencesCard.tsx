@@ -1,6 +1,6 @@
 import type React from "react";
 import { useState } from "react";
-import { Check, Palette, Timer } from "lucide-react";
+import { Bell, Check, Palette, Timer } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -143,9 +143,67 @@ export default function PreferencesCard({ user, busy, save, onSaved }: Props) {
                 )}
 
                 <Separator className="my-2" />
+                <ReminderSection />
+
+                <Separator className="my-2" />
                 <ThemeSection />
             </CardContent>
         </Card>
+    );
+}
+
+const notificationsSupported = typeof window !== "undefined" && "Notification" in window;
+
+/**
+ * Due date reminders always show inside the app; this asks the browser for permission to also
+ * show them as system notifications. (Browsers only allow asking after a click, hence the button.)
+ */
+function ReminderSection() {
+    const [permission, setPermission] = useState<NotificationPermission | "unsupported">(
+        notificationsSupported ? Notification.permission : "unsupported",
+    );
+
+    const enable = async () => {
+        const result = await Notification.requestPermission();
+        setPermission(result);
+        if (result === "granted") {
+            new Notification("Reminders are on", { body: "You'll be told when a task is due in under an hour." });
+        }
+    };
+
+    return (
+        <div className="flex flex-col gap-3">
+            <div className="flex items-center gap-3">
+                <Bell className="size-4 text-muted-foreground" />
+                <span className="font-medium">Due date reminders</span>
+            </div>
+            <p className="text-muted-foreground">
+                When a task is due in under an hour, TaskFlow reminds you while it's open in a tab.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+                {permission === "granted" && (
+                    <span className="inline-flex items-center gap-1.5 text-primary">
+                        <Check className="size-4" /> System notifications are on
+                    </span>
+                )}
+                {permission === "default" && (
+                    <Button size="sm" variant="outline" onPress={enable}>
+                        <Bell /> Also show system notifications
+                    </Button>
+                )}
+                {permission === "denied" && (
+                    <span className="text-muted-foreground">
+                        System notifications are blocked for this site. Allow them in your browser's site
+                        settings; reminders still show inside the app.
+                    </span>
+                )}
+                {permission === "unsupported" && (
+                    <span className="text-muted-foreground">
+                        This browser can't show system notifications; reminders show inside the app.
+                    </span>
+                )}
+            </div>
+        </div>
     );
 }
 
