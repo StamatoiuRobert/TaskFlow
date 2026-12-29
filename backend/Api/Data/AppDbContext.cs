@@ -12,6 +12,8 @@ public class AppDatabaseContext(DbContextOptions<AppDatabaseContext> options) : 
     public DbSet<Tag> Tags => Set<Tag>();
     public DbSet<Comment> Comments => Set<Comment>();
     public DbSet<TaskItemTag> TaskItemTags => Set<TaskItemTag>();
+    public DbSet<Friendship> Friendships => Set<Friendship>();
+    public DbSet<Message> Messages => Set<Message>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

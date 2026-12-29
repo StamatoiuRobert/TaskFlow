@@ -47,6 +47,9 @@ import { adoptSavedTheme, parseThemeList, setCustomThemes } from '@/lib/theme'
 import { useThemeSync } from '@/hooks/useTheme'
 import { Skeleton } from '@/components/ui/skeleton'
 import UserAvatar from '@/components/common/UserAvatar'
+import FriendsGroup from '@/components/chat/FriendsGroup'
+import { useFriends } from '@/hooks/useFriends'
+import { startChat, stopChat } from '@/lib/chatConnection'
 
 // Task count per project, for the badges. One request per project: fine for a handful of projects.
 function useTaskCounts(projects: ProjectResponse[]) {
@@ -343,12 +346,20 @@ export default function AppLayout() {
   }, [])
   useThemeSync(user, setUser)
 
+  // Live chat: connected while you're in the app (signing out leaves AppLayout, which disconnects)
+  useEffect(() => {
+    startChat()
+    return stopChat
+  }, [])
+  const chat = useFriends()
+
   const context: AppLayoutContext = {
     reloadProjects: projectsState.reload,
     projectsVersion,
     user,
     setUser,
     projects: projectsState.projects,
+    chat,
   }
   const onProjectsChanged = () => {
     projectsState.reload()
@@ -376,6 +387,7 @@ export default function AppLayout() {
 
           <SidebarContent>
             <ProjectsGroup projectsState={projectsState} onChanged={onProjectsChanged} />
+            <FriendsGroup chat={chat} />
           </SidebarContent>
 
           <SidebarFooter>

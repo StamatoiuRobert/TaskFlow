@@ -1,6 +1,7 @@
 import { useOutletContext } from "react-router";
 import type { UserResponse } from "@/types/user";
 import type { ProjectResponse } from "@/types/project";
+import type { ChatState } from "@/hooks/useFriends";
 
 /** What AppLayout shares with the pages it renders through <Outlet context>. */
 export type AppLayoutContext = {
@@ -14,6 +15,8 @@ export type AppLayoutContext = {
     setUser: (user: UserResponse) => void;
     /** The user's projects, as the sidebar shows them. */
     projects: ProjectResponse[];
+    /** Friends, unread counts and "typing…", kept live (hooks/useFriends.ts). */
+    chat: ChatState;
 };
 
 export function useAppLayout() {
