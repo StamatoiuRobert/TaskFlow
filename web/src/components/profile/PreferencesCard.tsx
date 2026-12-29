@@ -4,8 +4,7 @@ import { Bell, Check, Palette, Timer } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { updatePreferences } from "@/api/userApis";
@@ -38,7 +37,8 @@ type Props = {
     onSaved: (user: UserResponse) => void;
 };
 
-export default function PreferencesCard({ user, busy, save, onSaved }: Props) {
+/** "Done tasks timeout" preference. */
+export default function DoneTasksCard({ user, busy, save, onSaved }: Props) {
     const current = user?.doneTaskTimeoutMinutes ?? null;
     const isPreset = PRESETS.some(p => p.minutes === current);
 
@@ -60,14 +60,10 @@ export default function PreferencesCard({ user, busy, save, onSaved }: Props) {
 
     return (
         <Card>
-            <CardHeader>
-                <CardTitle>Preferences</CardTitle>
-                <CardDescription>How TaskFlow behaves for you.</CardDescription>
-            </CardHeader>
             <CardContent className="flex flex-col gap-3 text-sm">
                 <div className="flex items-center gap-3">
                     <Timer className="size-4 text-muted-foreground" />
-                    <span className="font-medium">Done tasks timeout</span>
+                    <span className="text-base font-semibold">Done tasks timeout</span>
                 </div>
                 <div className="text-muted-foreground">
                     {!user ? (
@@ -142,11 +138,6 @@ export default function PreferencesCard({ user, busy, save, onSaved }: Props) {
                     </form>
                 )}
 
-                <Separator className="my-2" />
-                <ReminderSection />
-
-                <Separator className="my-2" />
-                <ThemeSection />
             </CardContent>
         </Card>
     );
@@ -175,7 +166,7 @@ function ReminderSection() {
         <div className="flex flex-col gap-3">
             <div className="flex items-center gap-3">
                 <Bell className="size-4 text-muted-foreground" />
-                <span className="font-medium">Due date reminders</span>
+                <span className="text-base font-semibold">Due date reminders</span>
             </div>
             <p className="text-muted-foreground">
                 When a task is due in under an hour, TaskFlow reminds you while it's open in a tab.
@@ -223,7 +214,7 @@ function ThemeSection() {
         <div className="flex flex-col gap-3">
             <div className="flex items-center gap-3">
                 <Palette className="size-4 text-muted-foreground" />
-                <span className="font-medium">Theme</span>
+                <span className="text-base font-semibold">Theme</span>
                 <Badge variant="outline" className="ml-auto">In progress</Badge>
             </div>
             <p className="text-muted-foreground">
@@ -256,5 +247,27 @@ function ThemeSection() {
                 ))}
             </div>
         </div>
+    );
+}
+
+/** Due date reminders preference, as its own card. */
+export function ReminderCard() {
+    return (
+        <Card>
+            <CardContent className="text-sm">
+                <ReminderSection />
+            </CardContent>
+        </Card>
+    );
+}
+
+/** Theme picker (in progress), as its own card. */
+export function ThemeCard() {
+    return (
+        <Card>
+            <CardContent className="text-sm">
+                <ThemeSection />
+            </CardContent>
+        </Card>
     );
 }

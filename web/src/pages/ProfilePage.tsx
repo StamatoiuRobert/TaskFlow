@@ -2,14 +2,15 @@ import { useRef, useState } from 'react'
 import { Camera, Check, KeyRound, Mail, Pencil, CalendarDays, Trash2, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import UserAvatar from '@/components/common/UserAvatar'
 import InlineRename from '@/components/common/InlineRename'
 import ChangePasswordDialog from '@/components/profile/ChangePasswordDialog'
-import PreferencesCard from '@/components/profile/PreferencesCard'
+import DoneTasksCard, { ReminderCard, ThemeCard } from '@/components/profile/PreferencesCard'
+import Masonry from '@/components/common/Masonry'
 import { useAppLayout } from '@/hooks/useAppLayout'
 import { deleteAvatar, updateAvatar, updateUserCredentials } from '@/api/userApis'
 import { errorMessage } from '@/api/client'
@@ -77,8 +78,11 @@ export default function ProfilePage() {
           </div>
         )}
 
+        {/* Photo + name and the account details: one card across the full width.
+            Side by side from lg up (with a divider), stacked below that. */}
         <Card>
-          <CardContent className="flex flex-col items-center gap-4 pt-2 text-center sm:flex-row sm:text-left">
+          <CardContent className="grid gap-6 lg:grid-cols-2 lg:gap-0 lg:divide-x">
+          <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left lg:pr-6">
             {/* Picture, with the change-photo button in its bottom-right corner */}
             <div className="relative shrink-0">
               {user ? (
@@ -160,17 +164,13 @@ export default function ProfilePage() {
                 </Button>
               )}
             </div>
-          </CardContent>
-        </Card>
+          </div>
 
-        {/* Account and Preferences side by side from lg up; stacked below that */}
-        <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-        <Card>
-          <CardHeader>
-            <CardTitle>Account</CardTitle>
-            <CardDescription>Your sign-in details.</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3 text-sm">
+          <div className="flex flex-col gap-3 text-sm max-lg:border-t max-lg:pt-6 lg:pl-6">
+            <div>
+              <h2 className="text-base font-semibold">Account</h2>
+              <p className="text-muted-foreground">Your sign-in details.</p>
+            </div>
             <div className="flex items-center gap-3">
               <Mail className="size-4 text-muted-foreground" />
               <span className="text-muted-foreground">Email</span>
@@ -197,11 +197,16 @@ export default function ProfilePage() {
                 Change password
               </Button>
             </div>
+          </div>
           </CardContent>
         </Card>
 
-          <PreferencesCard user={user} busy={busy} save={save} onSaved={setUser} />
-        </div>
+        {/* The preference cards float: two columns from lg up, each going into the shorter column */}
+        <Masonry>
+        <DoneTasksCard user={user} busy={busy} save={save} onSaved={setUser} />
+        <ReminderCard />
+        <ThemeCard />
+        </Masonry>
       </div>
 
       <ChangePasswordDialog
