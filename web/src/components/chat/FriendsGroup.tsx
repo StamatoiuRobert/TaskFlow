@@ -50,7 +50,11 @@ export default function FriendsGroup({ chat }: { chat: ChatState }) {
     };
 
     const confirmRemove = async () => {
-        await removeFriend(removing!.userId);   // throws on failure: ConfirmDialog shows the error and stays open
+        // Not `removing!.userId`: the React Compiler would read that while rendering (to memoize this
+        // function), when removing is still null
+        const friend = removing;
+        if (!friend) return;
+        await removeFriend(friend.userId);   // throws on failure: ConfirmDialog shows the error and stays open
         setRemoving(null);
         chat.reload();
     };
