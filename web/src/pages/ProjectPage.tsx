@@ -1,9 +1,9 @@
 import type React from 'react'
-import { useEffect, useState } from 'react'
-import { useParams } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import {
   ArrowDown, ArrowRight, ArrowUp, Circle, CircleCheck, CircleDot, Filter, FilterX, Pencil, Plus,
-  RotateCw, Search, Tags, TextCursorInput, Trash2, X, type LucideIcon,
+  CircleCheckBig, RotateCw, Search, Tags, TextCursorInput, Trash2, X, type LucideIcon,
 } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
@@ -13,6 +13,7 @@ import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import Task from '@/components/tasks/Task'
+import SearchResults from '@/components/tasks/SearchResults'
 import TaskDragPreview from '@/components/tasks/TaskDragPreview'
 import { endTaskDrag, startTaskDrag, taskDropTarget } from '@/lib/taskDrag'
 import { cn } from '@/lib/utils'
@@ -41,21 +42,28 @@ const COLUMNS: { status: TaskStatus; variant: BadgeVariant; done?: boolean }[] =
   { status: TaskStatus.Done, variant: 'outline', done: true },
 ]
 
-// When only two columns fit (sm–lg), Done goes under whichever of To do / In progress has fewer
-// tasks, and the other one spans both rows, so neither side is left with a gap.
-// (Full class names spelled out so Tailwind finds them.)
-const TWO_COLUMN_PLACES = {
-  doneLeft: {
-    [TaskStatus.Todo]: '',
-    [TaskStatus.InProgress]: 'sm:row-span-2 lg:row-span-1',
-    [TaskStatus.Done]: 'sm:col-start-1 lg:col-start-auto',
-  },
-  doneRight: {
-    [TaskStatus.Todo]: 'sm:row-span-2 lg:row-span-1',
-    [TaskStatus.InProgress]: '',
-    [TaskStatus.Done]: 'sm:col-start-2 lg:col-start-auto',
-  },
-} satisfies Record<string, Record<TaskStatus, string>>
+// A board column: one per status, plus "completed" (done tasks whose timeout ran out), shown on demand
+type ColumnKey = TaskStatus | 'completed'
+
+// Visual position of each column on phones and large screens (full class names, so Tailwind finds them)
+const ORDER = ['order-1', 'order-2', 'order-3', 'order-4']
+
+/**
+ * Two-column screens (sm–lg): each column, in order, goes under whichever side has fewer tasks so
+ * far (ties left), so neither side is left with a big gap. Returns the column indexes per side.
+ */
+function packIntoTwo(counts: number[]): [number[], number[]] {
+  const sides: [number[], number[]] = [[], []]
+  const totals = [0, 0]
+  counts.forEach((n, i) => {
+    const side = totals[1] < totals[0] ? 1 : 0
+    sides[side].push(i)
+    totals[side] += n + 1   // +1: an empty column still takes up some room
+  })
+  return sides
+}
+
+const SHOW_COMPLETED_KEY = 'showCompleted'   // localStorage: '1' when the Completed column is shown
 
 const STATUS_ICONS: Record<TaskStatus, LucideIcon> = {
   [TaskStatus.Todo]: Circle,
@@ -68,6 +76,8 @@ const PRIORITY_ICONS: Record<TaskPriority, LucideIcon> = {
   [TaskPriority.Medium]: ArrowRight,
   [TaskPriority.High]: ArrowUp,
 }
+
+const SCOPE_KEY = 'searchScope'   // localStorage: 'all' or 'project'
 
 type BoardData = { project: ProjectResponse; tasks: TaskResponse[]; tags: TagResponse[] }
 
@@ -100,9 +110,34 @@ function ProjectBoard({ projectId }: { projectId: number }) {
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [search, setSearch] = useState('')
+  // Where the search box looks: every project (default) or this board only. Remembered.
+  const [scope, setScope] = useState<'all' | 'project'>(
+    () => (localStorage.getItem(SCOPE_KEY) === 'project' ? 'project' : 'all'))
+  const changeScope = (s: 'all' | 'project') => {
+    setScope(s)
+    localStorage.setItem(SCOPE_KEY, s)
+  }
+  const searchInput = useRef<HTMLInputElement>(null)
+  const navigate = useNavigate()
+  // Set when we got here by clicking a search result in another project (see the load below)
+  const location = useLocation()
+  const [openTaskId] = useState<number | undefined>(
+    () => (location.state as { openTaskId?: number } | null)?.openTaskId)
+
+  // "/" anywhere (outside a text field) jumps to the search box
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return
+      e.preventDefault()
+      searchInput.current?.focus()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   const [dialog, setDialog] = useState<TaskDialogTarget>(null)
   const [deleting, setDeleting] = useState<TaskResponse | null>(null)
-  const { reloadProjects, projectsVersion } = useAppLayout()
+  const { reloadProjects, projectsVersion, projects } = useAppLayout()
 
   // Ticks every 30 s: keeps the "Deletes in …" countdowns current and hides done tasks whose
   // timeout ran out while the board is open (the server already leaves them out of new fetches).
@@ -145,6 +180,12 @@ function ProjectBoard({ projectId }: { projectId: number }) {
   const [renamingTag, setRenamingTag] = useState<{ taskId: number; tagId: number } | null>(null)
   const [deletingTag, setDeletingTag] = useState<TagResponse | null>(null)
   const [tagFilter, setTagFilter] = useState<number | null>(null)
+  // The Completed column (done tasks whose timeout ran out): off by default, remembered
+  const [showCompleted, setShowCompleted] = useState(() => localStorage.getItem(SHOW_COMPLETED_KEY) === '1')
+  const toggleCompleted = (on: boolean) => {
+    setShowCompleted(on)
+    localStorage.setItem(SHOW_COMPLETED_KEY, on ? '1' : '0')
+  }
   const [tagFor, setTagFor] = useState<TaskResponse | null>(null)   // "New tag…" from a task's menu
   const [actionError, setActionError] = useState<string | null>(null)
 
@@ -209,7 +250,7 @@ function ProjectBoard({ projectId }: { projectId: number }) {
           icon: STATUS_ICONS[c.status],
           checked: t.status === c.status,
           onSelect: () => {
-            if (t.status !== c.status) run(async () => replaceTask(await changeTaskStatus(t.id, c.status)))
+            if (t.status !== c.status || isExpired(t.expiresAt, now)) run(async () => replaceTask(await changeTaskStatus(t.id, c.status)))
           },
         })),
       },
@@ -276,13 +317,17 @@ function ProjectBoard({ projectId }: { projectId: number }) {
 
   const columnDropProps = (status: TaskStatus) =>
     taskDropTarget(
-      d => d.projectId === projectId && data?.tasks.find(t => t.id === d.taskId)?.status !== status,
+      // Another status, or a completed task coming back (even into Done: that restarts its countdown)
+      d => {
+        const task = data?.tasks.find(t => t.id === d.taskId)
+        return d.projectId === projectId && !!task && (task.status !== status || isExpired(task.expiresAt, now))
+      },
       d => {
         endDrag()   // the card moves to another column and remounts, so its dragend may never arrive
         const task = data?.tasks.find(t => t.id === d.taskId)
         if (!task) return
-        // Move it right away; put it back if the server says no
-        replaceTask({ ...task, status })
+        // Move it right away (out of Completed too); put it back if the server says no
+        replaceTask({ ...task, status, expiresAt: null })
         setActionError(null)
         changeTaskStatus(task.id, status)
           .then(replaceTask)
@@ -297,10 +342,20 @@ function ProjectBoard({ projectId }: { projectId: number }) {
 
   useEffect(() => {
     let cancelled = false   // ignore a response that arrives after unmount
-    Promise.all([getProjectById(projectId), getTasksInProject(projectId), getAllTags()])
-      .then(([project, tasks, tags]) => { if (!cancelled) setData({ project, tasks, tags }) })
+    Promise.all([getProjectById(projectId), getTasksInProject(projectId, { includeCompleted: true }), getAllTags()])
+      .then(([project, tasks, tags]) => {
+        if (cancelled) return
+        setData({ project, tasks, tags })
+        // Arrived from a search result in another project: open that task right away
+        const open = openTaskId !== undefined ? tasks.find(t => t.id === openTaskId) : undefined
+        if (open) {
+          setDialog({ mode: 'edit', task: open })
+          navigate('.', { replace: true, state: null })   // so a reload doesn't open it again
+        }
+      })
       .catch(e => { if (!cancelled) setError(errorMessage(e)) })
     return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- openTaskId/navigate: only for the first load
   }, [projectId, attempt, projectsVersion])   // projectsVersion: refetch after the project was edited in the sidebar
 
   // (no useMemo: the React Compiler memoizes these)
@@ -309,18 +364,118 @@ function ProjectBoard({ projectId }: { projectId: number }) {
   // Everything still on the board: not done, or done with time left (or no timeout)
   const liveTasks = (data?.tasks ?? []).filter(t => !isExpired(t.expiresAt, now))
 
-  const visibleTasks = (() => {
-    const q = search.trim().toLowerCase()
-    if (!data) return []
-    return liveTasks.filter(t =>
-      (tagFilter === null || t.tagIds.includes(tagFilter)) &&
-      (!q || t.name.toLowerCase().includes(q) || (t.description ?? '').toLowerCase().includes(q)))
-  })()
+  // Search: "All projects" shows server results instead of the board; "This project" filters the board
+  const searchingAll = scope === 'all' && search.trim() !== ''
 
-  const countOf = (status: TaskStatus) => visibleTasks.filter(t => t.status === status).length
-  const places = countOf(TaskStatus.Todo) <= countOf(TaskStatus.InProgress)
-    ? TWO_COLUMN_PLACES.doneLeft
-    : TWO_COLUMN_PLACES.doneRight
+  const openSearchResult = (task: TaskResponse) => {
+    if (task.projectId === projectId) {
+      setSearch('')
+      setDialog({ mode: 'edit', task: data?.tasks.find(t => t.id === task.id) ?? task })
+    } else {
+      navigate(`/projects/${task.projectId}`, { state: { openTaskId: task.id } })
+    }
+  }
+
+  // The board's own search ("This project") and tag filter, for live and completed tasks alike
+  const matches = (t: TaskResponse) => {
+    const q = scope === 'project' ? search.trim().toLowerCase() : ''
+    return (tagFilter === null || t.tagIds.includes(tagFilter)) &&
+      (!q || t.name.toLowerCase().includes(q) || (t.description ?? '').toLowerCase().includes(q))
+  }
+  const visibleTasks = liveTasks.filter(matches)
+  // Done tasks whose timeout ran out, most recently completed first
+  const completedTasks = (data?.tasks ?? [])
+    .filter(t => isExpired(t.expiresAt, now) && matches(t))
+    .sort((a, b) => Date.parse(b.expiresAt!) - Date.parse(a.expiresAt!))
+
+  const shownColumns: ColumnKey[] = [...COLUMNS.map(c => c.status), ...(showCompleted ? ['completed' as const] : [])]
+  const tasksIn = (key: ColumnKey) =>
+    key === 'completed' ? completedTasks : visibleTasks.filter(t => t.status === key)
+  const sides = packIntoTwo(shownColumns.map(k => tasksIn(k).length))
+
+  const renderColumn = (key: ColumnKey, index: number) => {
+    const completed = key === 'completed'
+    const status = completed ? null : key
+    const column = COLUMNS.find(c => c.status === key)
+    const label = status === null ? 'Completed' : taskStatusLabels[status]
+    const tasks = tasksIn(key)
+    return (
+      <ContextMenu
+        key={key}
+        items={() => (status === null ? [] : columnMenu(status))}
+        disabled={!data || status === null}
+        priority={MENU_PRIORITY.column}
+        // Completed takes no drops: a task gets there only by its timeout running out
+        wrapperProps={status === null ? undefined : columnDropProps(status)}
+        className={cn(ORDER[index], 'lg:flex lg:max-h-full lg:min-h-0 lg:flex-col')}
+      >
+      <section
+        className={cn(
+          'flex flex-col gap-3 rounded-xl bg-muted/50 p-3 transition-colors lg:min-h-0',
+          status !== null && overColumn === status && 'bg-primary/10 ring-2 ring-primary/50',
+          completed && 'border border-dashed',
+        )}
+      >
+        <div className="flex items-center gap-2 px-1">
+          <Badge variant={column?.variant ?? 'outline'}>
+            {column?.done && <CircleCheck />}
+            {completed && <CircleCheckBig />}
+            {label}
+          </Badge>
+          {data && <span className="text-xs text-muted-foreground">{tasks.length}</span>}
+          {data && status !== null && (
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              className="ml-auto"
+              onPress={() => newTask(status)}
+              aria-label={`New task in ${label}`}
+            >
+              <Plus />
+            </Button>
+          )}
+        </div>
+
+        {/* The cards scroll here on large screens; the column header stays put.
+            Small padding so the cards' shadows aren't clipped by the scroll area. */}
+        <div className="-m-1 flex flex-col gap-3 p-1 lg:min-h-0 lg:overflow-y-auto">
+        {!data &&
+          Array.from({ length: 2 }, (_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}
+
+        {data && tasks.length === 0 && (
+          <p className="px-1 py-4 text-center text-xs text-muted-foreground">
+            {search || tagFilter !== null
+              ? 'No matching tasks'
+              : completed ? 'Done tasks land here when their timeout runs out' : 'Nothing here'}
+          </p>
+        )}
+
+        {tasks.map(t => (
+          <Task
+            key={t.id}
+            task={toCardTask(t, tagsById)}
+            onEdit={() => setDialog({ mode: 'edit', task: t })}
+            onDelete={() => setDeleting(t)}
+            menu={() => taskMenu(t)}
+            tagMenu={tagMenu(t)}
+            renaming={renamingId === t.id}
+            renamingTagId={renamingTag?.taskId === t.id ? renamingTag.tagId : null}
+            onTagRename={(tag, name) => { setRenamingTag(null); if (tag.id !== undefined) renameTag(tag.id, name) }}
+            onTagRenameCancel={() => setRenamingTag(null)}
+            onRename={name => { setRenamingId(null); updateFields(t, { name }) }}
+            onRenameCancel={() => setRenamingId(null)}
+            dragProps={cardDragProps(t)}
+            dragging={drag?.task.id === t.id}
+            now={now}
+            size="sm"
+            className={cn('shadow-sm', completed && 'opacity-75 transition-opacity hover:opacity-100')}
+          />
+        ))}
+        </div>
+      </section>
+      </ContextMenu>
+    )
+  }
 
   return (
     // Large screens: exactly one screen tall, and each column scrolls on its own.
@@ -344,15 +499,63 @@ function ProjectBoard({ projectId }: { projectId: number }) {
           !error && <Skeleton className="h-6 w-48" />
         )}
 
-        <div className="relative ml-auto w-full sm:w-64">
-          <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Search tasks..."
-            className="pl-8"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-          />
+        <div className="ml-auto flex w-full items-center gap-2 sm:w-auto">
+          <div className="relative flex-1 sm:w-64 sm:flex-none">
+            <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              ref={searchInput}
+              placeholder={scope === 'all' ? 'Search all projects…' : 'Search this project…'}
+              aria-label="Search tasks"
+              className="pr-8 pl-8"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Escape') { setSearch(''); e.currentTarget.blur() } }}
+            />
+            {search ? (
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                className="absolute top-1/2 right-1.5 -translate-y-1/2"
+                onPress={() => { setSearch(''); searchInput.current?.focus() }}
+                aria-label="Clear search"
+              >
+                <X />
+              </Button>
+            ) : (
+              <kbd className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border px-1.5 text-[10px] text-muted-foreground">
+                /
+              </kbd>
+            )}
+          </div>
+          {/* Where to search: every project (default) or only this board */}
+          <div role="radiogroup" aria-label="Search in" className="flex shrink-0 rounded-lg border p-0.5">
+            {(['all', 'project'] as const).map(s => (
+              <button
+                key={s}
+                type="button"
+                role="radio"
+                aria-checked={scope === s}
+                onClick={() => changeScope(s)}
+                className={cn(
+                  'rounded-md px-2 py-1 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  scope === s ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {s === 'all' ? 'All projects' : 'This project'}
+              </button>
+            ))}
+          </div>
         </div>
+        {/* Fourth column with the done tasks whose timeout ran out */}
+        <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs font-medium text-muted-foreground select-none hover:text-foreground">
+          <input
+            type="checkbox"
+            checked={showCompleted}
+            onChange={e => toggleCompleted(e.target.checked)}
+            className="size-3.5 accent-(--primary)"
+          />
+          Show completed
+        </label>
         <Button onPress={() => newTask()} isDisabled={!data}>
           <Plus /> New task
         </Button>
@@ -387,83 +590,25 @@ function ProjectBoard({ projectId }: { projectId: number }) {
             <RotateCw /> Retry
           </Button>
         </div>
+      ) : searchingAll ? (
+        <div className="flex-1 lg:min-h-0 lg:overflow-y-auto">
+          <SearchResults query={search} projects={projects} tagsById={tagsById} onOpen={openSearchResult} now={now} />
+        </div>
       ) : (
-        // lg: one row exactly as tall as the space left, so columns can be capped to it
-        <div className="grid flex-1 grid-cols-1 items-start gap-4 p-6 sm:grid-cols-2 lg:min-h-0 lg:grid-cols-3 lg:grid-rows-[minmax(0,1fr)]">
-          {COLUMNS.map(column => {
-            const tasks = visibleTasks.filter(t => t.status === column.status)
-            return (
-              <ContextMenu
-                key={column.status}
-                items={() => columnMenu(column.status)}
-                disabled={!data}
-                priority={MENU_PRIORITY.column}
-                wrapperProps={columnDropProps(column.status)}
-                className={cn(places[column.status], 'lg:flex lg:max-h-full lg:min-h-0 lg:flex-col')}
-              >
-              <section
-                className={cn(
-                  'flex flex-col gap-3 rounded-xl bg-muted/50 p-3 transition-colors lg:min-h-0',
-                  overColumn === column.status && 'bg-primary/10 ring-2 ring-primary/50',
-                )}
-              >
-                <div className="flex items-center gap-2 px-1">
-                  <Badge variant={column.variant}>
-                    {column.done && <CircleCheck />}
-                    {taskStatusLabels[column.status]}
-                  </Badge>
-                  {data && <span className="text-xs text-muted-foreground">{tasks.length}</span>}
-                  {data && (
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      className="ml-auto"
-                      onPress={() => newTask(column.status)}
-                      aria-label={`New task in ${taskStatusLabels[column.status]}`}
-                    >
-                      <Plus />
-                    </Button>
-                  )}
-                </div>
-
-                {/* The cards scroll here on large screens; the column header stays put.
-                    Small padding so the cards' shadows aren't clipped by the scroll area. */}
-                <div className="-m-1 flex flex-col gap-3 p-1 lg:min-h-0 lg:overflow-y-auto">
-                {!data &&
-                  Array.from({ length: 2 }, (_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}
-
-                {data && tasks.length === 0 && (
-                  <p className="px-1 py-4 text-center text-xs text-muted-foreground">
-                    {search || tagFilter !== null ? 'No matching tasks' : 'Nothing here'}
-                  </p>
-                )}
-
-                {tasks.map(t => (
-                  <Task
-                    key={t.id}
-                    task={toCardTask(t, tagsById)}
-                    onEdit={() => setDialog({ mode: 'edit', task: t })}
-                    onDelete={() => setDeleting(t)}
-                    menu={() => taskMenu(t)}
-                    tagMenu={tagMenu(t)}
-                    renaming={renamingId === t.id}
-                    renamingTagId={renamingTag?.taskId === t.id ? renamingTag.tagId : null}
-                    onTagRename={(tag, name) => { setRenamingTag(null); if (tag.id !== undefined) renameTag(tag.id, name) }}
-                    onTagRenameCancel={() => setRenamingTag(null)}
-                    onRename={name => { setRenamingId(null); updateFields(t, { name }) }}
-                    onRenameCancel={() => setRenamingId(null)}
-                    dragProps={cardDragProps(t)}
-                    dragging={drag?.task.id === t.id}
-                    now={now}
-                    size="sm"
-                    className="shadow-sm"
-                  />
-                ))}
-                </div>
-              </section>
-              </ContextMenu>
-            )
-          })}
+        // Phones and lg: the columns are direct grid items, in status order (order-N).
+        // sm–lg: two side-by-side stacks, packed so neither side has a big gap (packIntoTwo).
+        // lg: one row exactly as tall as the space left, so columns can be capped to it.
+        <div
+          className={cn(
+            'grid flex-1 grid-cols-1 items-start gap-4 p-6 sm:grid-cols-2 lg:min-h-0 lg:grid-rows-[minmax(0,1fr)]',
+            showCompleted ? 'lg:grid-cols-4' : 'lg:grid-cols-3',
+          )}
+        >
+          {sides.map((side, s) => (
+            <div key={s} className="contents sm:flex sm:min-w-0 sm:flex-col sm:gap-4 lg:contents">
+              {side.map(i => renderColumn(shownColumns[i], i))}
+            </div>
+          ))}
         </div>
       )}
 

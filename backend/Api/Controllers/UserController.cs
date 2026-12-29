@@ -52,6 +52,7 @@ public class UserController(AppDatabaseContext db): ControllerBase
             DateTimeOffset? expiresAt = req.DoneTaskTimeoutMinutes is int m ? DateTimeOffset.UtcNow.AddMinutes(m) : null;
             await db.Tasks
                 .Where(t => t.OwnerId == CurrentUserId && t.Status == TaskItemStatus.Done)
+                .Active()   // only running countdowns: completed tasks stay completed
                 .ExecuteUpdateAsync(s => s.SetProperty(t => t.ExpiresAt, expiresAt), ct);
         }
 
