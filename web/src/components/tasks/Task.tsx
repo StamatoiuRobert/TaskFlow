@@ -1,5 +1,6 @@
 import type React from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Timer, Trash2 } from "lucide-react";
+import { formatRemaining } from "@/lib/duration";
 import { Button } from "@/components/ui/button";
 
 import {
@@ -39,11 +40,13 @@ type TaskCardProps = React.ComponentProps<typeof Card> & {
     dragProps?: Pick<React.HTMLAttributes<HTMLElement>, "onDragStart" | "onDragEnd">,
     /** Hidden while it is being dragged (the small preview stands in for it). */
     dragging?: boolean,
+    /** Current time (ms), for the countdown of a done task with a timeout. */
+    now?: number,
 }
 
 export default function Task({
     task, onEdit, onDelete, menu, tagMenu, renaming, onRename, onRenameCancel,
-    renamingTagId, onTagRename, onTagRenameCancel, dragProps, dragging, ...cardProps
+    renamingTagId, onTagRename, onTagRenameCancel, dragProps, dragging, now, ...cardProps
 }: TaskCardProps) {
     const draggable = !!dragProps && !renaming && renamingTagId == null;
     return (
@@ -97,6 +100,18 @@ export default function Task({
                     <CardDescription className="whitespace-pre-line">
                         {task.description}
                     </CardDescription>
+                </CardContent>
+            )}
+
+            {task.expiresAt && now !== undefined && (
+                <CardContent className="-mt-2">
+                    <span
+                        className="inline-flex items-center gap-1 text-xs text-muted-foreground"
+                        title={`Deleted on ${new Date(task.expiresAt).toLocaleString()} (done tasks timeout, see Profile)`}
+                    >
+                        <Timer className="size-3.5" />
+                        Deletes in {formatRemaining(task.expiresAt, now)}
+                    </span>
                 </CardContent>
             )}
 

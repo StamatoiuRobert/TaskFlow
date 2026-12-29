@@ -28,7 +28,14 @@ public record UserResponse(
     string FullName,
     string Email,
     DateTimeOffset CreatedAt,
-    string? AvatarUrl
+    string? AvatarUrl,
+    int? DoneTaskTimeoutMinutes
+);
+
+// PUT /api/user/preferences: replaces all preferences.
+// DoneTaskTimeoutMinutes: null = never delete done tasks; otherwise 1 minute .. 1 year.
+public record UpdatePreferencesRequest(
+    [Range(1, 525_600)] int? DoneTaskTimeoutMinutes
 );
 
 // POST /api/user/password: the current password must be right before it changes.

@@ -180,6 +180,10 @@ partial class AppDatabaseContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("due_date");
 
+                b.Property<DateTimeOffset?>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(128)
@@ -208,6 +212,9 @@ partial class AppDatabaseContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_task_items");
+
+                b.HasIndex("ExpiresAt")
+                    .HasDatabaseName("ix_task_items_expires_at");
 
                 b.HasIndex("OwnerId")
                     .HasDatabaseName("ix_task_items_owner_id");
@@ -267,6 +274,10 @@ partial class AppDatabaseContextModelSnapshot : ModelSnapshot
                 b.Property<string>("AvatarUrl")
                     .HasColumnType("text")
                     .HasColumnName("avatar_url");
+
+                b.Property<int?>("DoneTaskTimeoutMinutes")
+                    .HasColumnType("integer")
+                    .HasColumnName("done_task_timeout_minutes");
 
                 b.Property<string>("PasswordHash")
                     .IsRequired()

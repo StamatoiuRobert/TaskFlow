@@ -49,5 +49,6 @@ public record TaskItemResponse(
     int ProjectId,
     int OwnerId,
     IReadOnlyList<int> TagIds,
-    IReadOnlyList<int> CommentIds
+    IReadOnlyList<int> CommentIds,
+    DateTimeOffset? ExpiresAt
 );

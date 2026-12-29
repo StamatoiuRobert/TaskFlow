@@ -56,3 +56,11 @@ export async function updateAvatar(dataUrl: string): Promise<User.UserResponse>{
 export async function deleteAvatar(): Promise<User.UserResponse>{
     return await sendHTTPRequest<User.UserResponse>("/user/avatar", { method: "DELETE" });
 }
+
+/** Replaces all preferences. doneTaskTimeoutMinutes: null = never delete done tasks. */
+export async function updatePreferences(prefs: { doneTaskTimeoutMinutes: number | null }): Promise<User.UserResponse>{
+    return await sendHTTPRequest<User.UserResponse>("/user/preferences", {
+        method: "PUT",
+        body: JSON.stringify(prefs)
+    });
+}

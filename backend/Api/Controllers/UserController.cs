@@ -6,6 +6,7 @@ using Api.Data;
 using Api.DTOs;
 using Api.DTOs.Mappings;
 using Api.Services;
+using Api.Models;
 using System.IO.Compression;
 
 namespace Api.Controllers;
@@ -27,6 +28,34 @@ public class UserController(AppDatabaseContext db): ControllerBase
                         .FirstOrDefaultAsync(u => u.Id == CurrentUserId, ct);
         if(user is null)
             return NotFound();
+        return user.ToResponse();
+    }
+
+    [HttpPut("preferences")]
+    public async Task<ActionResult<UserResponse>> UpdatePreferences(UpdatePreferencesRequest req, CancellationToken ct)
+    {
+        var user = await db.Users
+                        .AsTracking()
+                        .FirstOrDefaultAsync(u => u.Id == CurrentUserId, ct);
+        if(user is null)
+            return NotFound();
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        if(user.DoneTaskTimeoutMinutes != req.DoneTaskTimeoutMinutes)
+        {
+            user.DoneTaskTimeoutMinutes = req.DoneTaskTimeoutMinutes;
+            await db.SaveChangesAsync(ct);
+
+            // Tasks that are already done follow the new setting, counting from now
+            // ("Never" stops their countdowns)
+            DateTimeOffset? expiresAt = req.DoneTaskTimeoutMinutes is int m ? DateTimeOffset.UtcNow.AddMinutes(m) : null;
+            await db.Tasks
+                .Where(t => t.OwnerId == CurrentUserId && t.Status == TaskItemStatus.Done)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.ExpiresAt, expiresAt), ct);
+        }
+
+        await transaction.CommitAsync(ct);
         return user.ToResponse();
     }
 

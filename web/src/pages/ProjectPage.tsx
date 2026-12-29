@@ -16,6 +16,7 @@ import Task from '@/components/tasks/Task'
 import TaskDragPreview from '@/components/tasks/TaskDragPreview'
 import { endTaskDrag, startTaskDrag, taskDropTarget } from '@/lib/taskDrag'
 import { cn } from '@/lib/utils'
+import { isExpired } from '@/lib/duration'
 import EditTaskDialog, { type TaskDialogTarget } from '@/components/tasks/EditTaskDialog'
 import ConfirmDialog from '@/components/common/ConfirmDialog'
 import ContextMenu, { type ContextMenuEntry } from '@/components/common/ContextMenu'
@@ -70,6 +71,7 @@ function toCardTask(t: TaskResponse, tagsById: Map<number, TagResponse>): TaskTy
       return tag ? [{ id: tag.id, name: tag.name, color: tag.color }] : []
     }),
     comments: [],
+    expiresAt: t.expiresAt ?? undefined,
   }
 }
 
@@ -87,6 +89,14 @@ function ProjectBoard({ projectId }: { projectId: number }) {
   const [dialog, setDialog] = useState<TaskDialogTarget>(null)
   const [deleting, setDeleting] = useState<TaskResponse | null>(null)
   const { reloadProjects, projectsVersion } = useAppLayout()
+
+  // Ticks every 30 s: keeps the "Deletes in …" countdowns current and hides done tasks whose
+  // timeout ran out while the board is open (the server already leaves them out of new fetches).
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 30_000)
+    return () => window.clearInterval(id)
+  }, [])
 
   const newTask = (status?: TaskStatus) => setDialog({ mode: 'create', projectId, status })
 
@@ -282,10 +292,13 @@ function ProjectBoard({ projectId }: { projectId: number }) {
   // (no useMemo: the React Compiler memoizes these)
   const tagsById = new Map(data?.tags.map(t => [t.id, t]))
 
+  // Everything still on the board: not done, or done with time left (or no timeout)
+  const liveTasks = (data?.tasks ?? []).filter(t => !isExpired(t.expiresAt, now))
+
   const visibleTasks = (() => {
     const q = search.trim().toLowerCase()
     if (!data) return []
-    return data.tasks.filter(t =>
+    return liveTasks.filter(t =>
       (tagFilter === null || t.tagIds.includes(tagFilter)) &&
       (!q || t.name.toLowerCase().includes(q) || (t.description ?? '').toLowerCase().includes(q)))
   })()
@@ -305,7 +318,7 @@ function ProjectBoard({ projectId }: { projectId: number }) {
                 style={{ '--c': data.project.color } as React.CSSProperties}
                 className="size-2 rounded-full bg-(--c)"
               />
-              {data.tasks.length} {data.tasks.length === 1 ? 'task' : 'tasks'}
+              {liveTasks.length} {liveTasks.length === 1 ? 'task' : 'tasks'}
             </Badge>
           </>
         ) : (
@@ -422,6 +435,7 @@ function ProjectBoard({ projectId }: { projectId: number }) {
                     onRenameCancel={() => setRenamingId(null)}
                     dragProps={cardDragProps(t)}
                     dragging={drag?.task.id === t.id}
+                    now={now}
                     size="sm"
                     className="shadow-sm"
                   />

@@ -23,7 +23,9 @@ interface UserResponse{
     fullName: string,
     email: string,
     createdAt: string,
-    avatarUrl: string | null
+    avatarUrl: string | null,
+    /** Done tasks are deleted this many minutes after becoming Done; null: never. */
+    doneTaskTimeoutMinutes: number | null
 }
 
 export type {

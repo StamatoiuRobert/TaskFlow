@@ -9,6 +9,7 @@ import { SidebarTrigger } from '@/components/ui/sidebar'
 import UserAvatar from '@/components/common/UserAvatar'
 import InlineRename from '@/components/common/InlineRename'
 import ChangePasswordDialog from '@/components/profile/ChangePasswordDialog'
+import PreferencesCard from '@/components/profile/PreferencesCard'
 import { useAppLayout } from '@/hooks/useAppLayout'
 import { deleteAvatar, updateAvatar, updateUserCredentials } from '@/api/userApis'
 import { errorMessage } from '@/api/client'
@@ -194,6 +195,8 @@ export default function ProfilePage() {
             </div>
           </CardContent>
         </Card>
+
+        <PreferencesCard user={user} busy={busy} save={save} onSaved={setUser} />
       </div>
 
       <ChangePasswordDialog
