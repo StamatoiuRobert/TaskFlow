@@ -59,7 +59,7 @@ export default function ProfilePage() {
         <span className="text-lg font-semibold">Profile</span>
       </header>
 
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 p-6">
+      <div className="mx-auto flex w-full max-w-xl lg:max-w-4xl flex-col gap-4 p-6">
         {(error || notice) && (
           <div
             role="status"
@@ -96,7 +96,9 @@ export default function ProfilePage() {
                 onPress={() => fileInput.current?.click()}
                 isDisabled={!user || busy}
                 aria-label="Change profile picture"
-                className="absolute right-0 bottom-0 rounded-full shadow-md ring-4 ring-card"
+                // Solid at all times: the default hover (bg-primary/80) and the transparent border let
+                // the photo show through the button. Darken by mixing instead, and drop the border.
+                className="absolute right-0 bottom-0 z-10 rounded-full border-0 bg-clip-border shadow-md ring-4 ring-card hover:bg-[color-mix(in_oklch,var(--primary),black_15%)] active:not-aria-[haspopup]:translate-y-0"
               >
                 <Camera />
               </Button>
@@ -161,6 +163,8 @@ export default function ProfilePage() {
           </CardContent>
         </Card>
 
+        {/* Account and Preferences side by side from lg up; stacked below that */}
+        <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
         <Card>
           <CardHeader>
             <CardTitle>Account</CardTitle>
@@ -196,7 +200,8 @@ export default function ProfilePage() {
           </CardContent>
         </Card>
 
-        <PreferencesCard user={user} busy={busy} save={save} onSaved={setUser} />
+          <PreferencesCard user={user} busy={busy} save={save} onSaved={setUser} />
+        </div>
       </div>
 
       <ChangePasswordDialog
