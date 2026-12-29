@@ -7,7 +7,7 @@ public static class TaskItemMappings
     // Tags and comments live in other tables, so the caller loads their ids and passes them in.
     public static TaskItemResponse ToResponse(this TaskItem t, IEnumerable<int>? tagIds = null, IEnumerable<int>? commentIds = null) =>
         new(t.Id, t.Name, t.Description, t.Status, t.Priority, t.DueDate, t.CreatedAt,
-            t.ProjectId, t.OwnerId, tagIds?.ToList() ?? [], commentIds?.ToList() ?? []);
+            t.ProjectId, t.OwnerId, tagIds?.ToList() ?? [], commentIds?.ToList() ?? [], t.ExpiresAt);
 
     // No Id: the database generates it, and EF fills task.Id after SaveChangesAsync().
     // ownerId comes from the logged-in user. The controller checks ProjectId belongs to them first.
@@ -37,6 +37,16 @@ public static class TaskItemMappings
         t.Status = r.Status!.Value;
         t.Priority = r.Priority!.Value;
         t.DueDate = r.DueDate;
+    }
+
+    // Call after the status may have changed. previous: the status before (null for a new task).
+    // Becoming Done starts the countdown; leaving Done stops it; staying Done keeps the running one.
+    public static void UpdateExpiry(this TaskItem t, TaskItemStatus? previous, int? doneTimeoutMinutes)
+    {
+        if (t.Status != TaskItemStatus.Done)
+            t.ExpiresAt = null;
+        else if (previous != TaskItemStatus.Done)
+            t.ExpiresAt = doneTimeoutMinutes is int m ? DateTimeOffset.UtcNow.AddMinutes(m) : null;
     }
 
     // Tag ids -> join rows for one task. Duplicates are dropped so the composite key isn't violated.

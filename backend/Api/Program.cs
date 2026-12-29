@@ -20,6 +20,7 @@ public partial class Program
         // ── Controllers + own services ─────────────────────────────
         builder.Services.AddControllers();
         builder.Services.AddScoped<TokenService>();
+        builder.Services.AddHostedService<TaskCleanupService>();   // deletes expired done tasks every 5 min
 
         // ── OpenAPI document + Swagger UI (Development only, see pipeline) ──
         // Adds a "Bearer" scheme so Swagger UI shows an Authorize button for the JWT.

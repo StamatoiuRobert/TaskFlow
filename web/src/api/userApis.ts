@@ -36,3 +36,31 @@ export async function updateUserCredentials(req: User.UpdateUserRequest): Promis
         }
     )
 }
+
+/** Checks the current password first: a wrong one is a 400 with a "CurrentPassword" field error. */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void>{
+    return await sendHTTPRequest<void>("/user/password", {
+        method: "POST",
+        body: JSON.stringify({ currentPassword, newPassword })
+    });
+}
+
+/** dataUrl: a small image as data:image/jpeg;base64,... (see lib/avatar.ts for the resizing). */
+export async function updateAvatar(dataUrl: string): Promise<User.UserResponse>{
+    return await sendHTTPRequest<User.UserResponse>("/user/avatar", {
+        method: "PUT",
+        body: JSON.stringify({ dataUrl })
+    });
+}
+
+export async function deleteAvatar(): Promise<User.UserResponse>{
+    return await sendHTTPRequest<User.UserResponse>("/user/avatar", { method: "DELETE" });
+}
+
+/** Replaces all preferences. doneTaskTimeoutMinutes: null = never delete done tasks. */
+export async function updatePreferences(prefs: { doneTaskTimeoutMinutes: number | null }): Promise<User.UserResponse>{
+    return await sendHTTPRequest<User.UserResponse>("/user/preferences", {
+        method: "PUT",
+        body: JSON.stringify(prefs)
+    });
+}

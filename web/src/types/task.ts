@@ -39,7 +39,9 @@ interface TaskResponse{
     projectId: number,
     ownerId: number,
     tagIds: number[],
-    commentIds: number[]
+    commentIds: number[],
+    /** When this done task disappears (the "done tasks timeout"); null: never. */
+    expiresAt: string | null
 }
 
 type Task = {
@@ -50,7 +52,8 @@ type Task = {
     dueDate?: string,
     createdAt: string,
     tags: Tag[],
-    comments: Comment[]
+    comments: Comment[],
+    expiresAt?: string,   // done tasks with a timeout: shown as a countdown on the card
 }
 
 export type {

@@ -6,6 +6,7 @@ using Api.Data;
 using Api.DTOs;
 using Api.DTOs.Mappings;
 using Api.Services;
+using Api.Models;
 using System.IO.Compression;
 
 namespace Api.Controllers;
@@ -27,6 +28,84 @@ public class UserController(AppDatabaseContext db): ControllerBase
                         .FirstOrDefaultAsync(u => u.Id == CurrentUserId, ct);
         if(user is null)
             return NotFound();
+        return user.ToResponse();
+    }
+
+    [HttpPut("preferences")]
+    public async Task<ActionResult<UserResponse>> UpdatePreferences(UpdatePreferencesRequest req, CancellationToken ct)
+    {
+        var user = await db.Users
+                        .AsTracking()
+                        .FirstOrDefaultAsync(u => u.Id == CurrentUserId, ct);
+        if(user is null)
+            return NotFound();
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        if(user.DoneTaskTimeoutMinutes != req.DoneTaskTimeoutMinutes)
+        {
+            user.DoneTaskTimeoutMinutes = req.DoneTaskTimeoutMinutes;
+            await db.SaveChangesAsync(ct);
+
+            // Tasks that are already done follow the new setting, counting from now
+            // ("Never" stops their countdowns)
+            DateTimeOffset? expiresAt = req.DoneTaskTimeoutMinutes is int m ? DateTimeOffset.UtcNow.AddMinutes(m) : null;
+            await db.Tasks
+                .Where(t => t.OwnerId == CurrentUserId && t.Status == TaskItemStatus.Done)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.ExpiresAt, expiresAt), ct);
+        }
+
+        await transaction.CommitAsync(ct);
+        return user.ToResponse();
+    }
+
+    [HttpPost("password")]
+    public async Task<ActionResult> ChangePassword(ChangePasswordRequest req, CancellationToken ct)
+    {
+        var user = await db.Users
+                        .AsTracking()
+                        .FirstOrDefaultAsync(u => u.Id == CurrentUserId, ct);
+        if(user is null)
+            return NotFound();
+        if(!BCrypt.Net.BCrypt.Verify(req.CurrentPassword, user.PasswordHash))
+        {
+            ModelState.AddModelError(nameof(req.CurrentPassword), "Current password is incorrect");
+            return ValidationProblem(ModelState);
+        }
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.NewPassword);
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    // Only small images as data URLs; the client crops and shrinks the picture before sending it
+    private static readonly string[] AvatarPrefixes =
+        ["data:image/jpeg;base64,", "data:image/png;base64,", "data:image/webp;base64,"];
+
+    [HttpPut("avatar")]
+    public async Task<ActionResult<UserResponse>> UpdateAvatar(UpdateAvatarRequest req, CancellationToken ct)
+    {
+        var prefix = AvatarPrefixes.FirstOrDefault(p => req.DataUrl.StartsWith(p, StringComparison.Ordinal));
+        if(prefix is null || !Convert.TryFromBase64String(req.DataUrl[prefix.Length..], new byte[req.DataUrl.Length], out _))
+        {
+            ModelState.AddModelError(nameof(req.DataUrl), "Must be a JPEG, PNG or WebP image");
+            return ValidationProblem(ModelState);
+        }
+        return await SetAvatar(req.DataUrl, ct);
+    }
+
+    [HttpDelete("avatar")]
+    public async Task<ActionResult<UserResponse>> DeleteAvatar(CancellationToken ct) =>
+        await SetAvatar(null, ct);
+
+    private async Task<ActionResult<UserResponse>> SetAvatar(string? dataUrl, CancellationToken ct)
+    {
+        var user = await db.Users
+                        .AsTracking()
+                        .FirstOrDefaultAsync(u => u.Id == CurrentUserId, ct);
+        if(user is null)
+            return NotFound();
+        user.AvatarUrl = dataUrl;
+        await db.SaveChangesAsync(ct);
         return user.ToResponse();
     }
 

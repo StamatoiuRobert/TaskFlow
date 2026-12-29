@@ -1,10 +1,9 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import { Outlet, useHref, useMatch, useNavigate } from 'react-router'
-import { RouterProvider as AriaRouterProvider } from 'react-aria-components'
+import { Link as AriaLink, RouterProvider as AriaRouterProvider } from 'react-aria-components'
 import { FolderOpen, ListTodo, LogOut, Pencil, Plus, RotateCw, TextCursorInput, Trash2 } from 'lucide-react'
 
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {
   Sidebar,
@@ -45,6 +44,7 @@ import type { ProjectResponse } from '@/types/project'
 import type { UserResponse } from '@/types/user'
 import { getCurrentUser } from '@/api/userApis'
 import { Skeleton } from '@/components/ui/skeleton'
+import UserAvatar from '@/components/common/UserAvatar'
 
 // Task count per project, for the badges. One request per project: fine for a handful of projects.
 function useTaskCounts(projects: ProjectResponse[]) {
@@ -263,35 +263,11 @@ function ProjectsGroup({ projectsState, onChanged }: {
   )
 }
 
-// "Ana Maria Popescu" → "AP" (first and last word); a single word → its first two letters
-function initialsOf(name: string) {
-  const words = name.trim().split(/\s+/).filter(Boolean)
-  if (words.length === 0) return '?'
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase()
-  return (words[0][0] + words[words.length - 1][0]).toUpperCase()
-}
-
-// Same name → same colour, every time: a hash of the name picks the hue
-function avatarColor(name: string) {
-  let hash = 0
-  for (const ch of name) hash = (hash * 31 + ch.codePointAt(0)!) | 0
-  return `hsl(${Math.abs(hash) % 360} 55% 45%)`
-}
-
-function UserFooter() {
+function UserFooter({ user }: { user: UserResponse | null }) {
   const navigate = useNavigate()
-  const [user, setUser] = useState<UserResponse | null>(null)
+  const isProfile = useMatch('/profile') !== null
   // The token already has the email, so that shows straight away; the name comes from the API
   const email = user?.email ?? getValidStoredToken()?.email ?? ''
-
-  useEffect(() => {
-    let cancelled = false
-    getCurrentUser()
-      .then(u => { if (!cancelled) setUser(u) })
-      .catch(() => {})   // no name then: the footer keeps showing the email
-    return () => { cancelled = true }
-  }, [])
-
   const name = user?.fullName.trim() || email.split('@')[0]
 
   const signOut = () => {
@@ -300,28 +276,33 @@ function UserFooter() {
   }
 
   return (
-    <div className="flex items-center gap-2 px-2 py-1.5 group-data-[collapsible=icon]:px-0">
-      <Avatar>
-        {user ? (
-          <AvatarFallback
-            style={{ '--c': avatarColor(name) } as React.CSSProperties}
-            className="bg-(--c) font-medium text-white"
-            title={name}
-          >
-            {initialsOf(name)}
-          </AvatarFallback>
-        ) : (
-          <Skeleton className="size-full rounded-full" />
+    <div className="flex items-center gap-1 group-data-[collapsible=icon]:px-0">
+      {/* Avatar + name: opens the profile page */}
+      <AriaLink
+        href="/profile"
+        aria-label="Your profile"
+        aria-current={isProfile ? 'page' : undefined}
+        className={cn(
+          'flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 outline-none transition-colors',
+          'hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+          'group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:hover:bg-transparent',
+          isProfile && 'bg-sidebar-accent',
         )}
-      </Avatar>
-      <div className="flex min-w-0 flex-1 flex-col text-sm leading-tight group-data-[collapsible=icon]:hidden">
+      >
         {user ? (
-          <span className="truncate font-medium">{name}</span>
+          <UserAvatar name={name} avatarUrl={user.avatarUrl} className="shrink-0" />
         ) : (
-          <Skeleton className="mb-1 h-3.5 w-24" />
+          <Skeleton className="size-8 shrink-0 rounded-full" />
         )}
-        <span className="truncate text-xs text-muted-foreground">{email}</span>
-      </div>
+        <div className="flex min-w-0 flex-1 flex-col text-sm leading-tight group-data-[collapsible=icon]:hidden">
+          {user ? (
+            <span className="truncate font-medium">{name}</span>
+          ) : (
+            <Skeleton className="mb-1 h-3.5 w-24" />
+          )}
+          <span className="truncate text-xs text-muted-foreground">{email}</span>
+        </div>
+      </AriaLink>
       <ThemeToggle className="group-data-[collapsible=icon]:hidden" />
       <Button
         variant="ghost"
@@ -342,10 +323,21 @@ export default function AppLayout() {
   // "Due in under an hour" reminders for tasks in every project (in-app + system notification)
   const { reminders, dismiss: dismissReminder } = useDueReminders(projectsState.projects, id => navigate(`/projects/${id}`))
   const [projectsVersion, setProjectsVersion] = useState(0)
+  const [user, setUser] = useState<UserResponse | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    getCurrentUser()
+      .then(u => { if (!cancelled) setUser(u) })
+      .catch(() => {})   // no name then: the footer keeps showing the email
+    return () => { cancelled = true }
+  }, [])
 
   const context: AppLayoutContext = {
     reloadProjects: projectsState.reload,
     projectsVersion,
+    user,
+    setUser,
   }
   const onProjectsChanged = () => {
     projectsState.reload()
@@ -376,7 +368,7 @@ export default function AppLayout() {
           </SidebarContent>
 
           <SidebarFooter>
-            <UserFooter />
+            <UserFooter user={user} />
           </SidebarFooter>
 
           <SidebarRail />

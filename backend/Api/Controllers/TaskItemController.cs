@@ -46,6 +46,7 @@ public class TaskItemController(AppDatabaseContext db): ControllerBase
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
         var taskItem = req.ToEntity(ownerId: CurrentUserId);
+        taskItem.UpdateExpiry(previous: null, await LoadDoneTimeout(ct));
         db.Tasks.Add(taskItem);
         await db.SaveChangesAsync(ct);                       // taskItem.Id is filled in here
 
@@ -70,7 +71,9 @@ public class TaskItemController(AppDatabaseContext db): ControllerBase
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
+        var previous = taskItem.Status;
         req.ApplyTo(taskItem);
+        taskItem.UpdateExpiry(previous, await LoadDoneTimeout(ct));
         await db.SaveChangesAsync(ct);
 
         // PUT replaces the whole tag set: drop the old links, insert the new ones
@@ -95,7 +98,9 @@ public class TaskItemController(AppDatabaseContext db): ControllerBase
                 .FirstOrDefaultAsync(t => t.Id == taskId && t.OwnerId == CurrentUserId, ct);
         if(taskItem is null) return NotFound();
 
+        var previous = taskItem.Status;
         req.ApplyTo(taskItem);
+        taskItem.UpdateExpiry(previous, await LoadDoneTimeout(ct));
         await db.SaveChangesAsync(ct);
 
         return taskItem.ToResponse(
@@ -246,6 +251,13 @@ public class TaskItemController(AppDatabaseContext db): ControllerBase
           .ToListAsync(ct);
 
     // Unknown tag ids would otherwise fail on the foreign key as a 500
+    // The owner's "done tasks timeout" preference, in minutes (null: never delete)
+    private async Task<int?> LoadDoneTimeout(CancellationToken ct) =>
+        await db.Users
+            .Where(u => u.Id == CurrentUserId)
+            .Select(u => u.DoneTaskTimeoutMinutes)
+            .FirstOrDefaultAsync(ct);
+
     private async Task<bool> AllTagsExist(List<int> distinctTagIds, CancellationToken ct) =>
         distinctTagIds.Count == 0 ||
         await db.Tags.CountAsync(t => distinctTagIds.Contains(t.Id), ct) == distinctTagIds.Count;

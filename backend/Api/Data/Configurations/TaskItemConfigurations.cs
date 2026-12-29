@@ -36,5 +36,10 @@ public class TaskItemConfigs : IEntityTypeConfiguration<TaskItem>
 
         // Common filters: tasks of a project by status
         e.HasIndex(t => new { t.ProjectId, t.Status });
+
+        // Expired done tasks are gone as far as every query is concerned (TaskCleanupService deletes them).
+        // EF turns UtcNow into the database's now(), so this is evaluated at query time.
+        e.HasQueryFilter(t => t.ExpiresAt == null || t.ExpiresAt > DateTimeOffset.UtcNow);
+        e.HasIndex(t => t.ExpiresAt);
     }
 }
