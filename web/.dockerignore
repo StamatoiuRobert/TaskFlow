@@ -1,0 +1,9 @@
+node_modules
+dist
+.vite
+*.tsbuildinfo
+*.log
+# Local env files: the image gets VITE_API_URL from the Dockerfile instead
+.env
+.env.*
+Dockerfile

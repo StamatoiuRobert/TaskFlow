@@ -33,9 +33,11 @@ TaskFlow/
 │   │   ├── DTOs/            Request and response records, plus mappings
 │   │   ├── Models/          Entities
 │   │   ├── Services/        JWT tokens, expired-task cleanup
-│   │   └── Api.http         Example requests
+│   │   ├── Api.http         Example requests
+│   │   └── Dockerfile       API image, plus the migrations image
 │   └── Taskflow.slnx
 ├── web/
+│   ├── Dockerfile           Builds the frontend and serves it with nginx (nginx.conf)
 │   └── src/
 │       ├── api/             Calls to the backend
 │       ├── components/      UI, layout, tasks, projects, profile
@@ -44,7 +46,8 @@ TaskFlow/
 │       ├── pages/           Routes: sign in, sign up, home, project board, profile
 │       ├── themes/          Colour themes, one JSON file each
 │       └── types/           TypeScript types matching the API
-└── docs/                    Project description
+├── docs/                    Project description
+└── docker-compose.yml       Everything in containers (settings in .env, see .env.example)
 ```
 
 ## Getting started
@@ -93,6 +96,29 @@ npm run dev
 Open `http://localhost:5173` and create an account on the sign-up page.
 
 If the frontend runs on another address, add it to `Cors:AllowedOrigins` in `backend/Api/appsettings.json`.
+
+## Running with Docker
+
+The whole app (database, API and frontend) can also run in containers. You need [Docker](https://www.docker.com/) with Docker Compose; .NET, Node and PostgreSQL don't have to be installed.
+
+```bash
+cp .env.example .env           # then set POSTGRES_PASSWORD and JWT_KEY
+docker compose up --build
+```
+
+Open `http://localhost:8080` and create an account. To use another port, set `WEB_PORT` in `.env`.
+
+| Container | What it does |
+|---|---|
+| `db` | PostgreSQL. Its data is kept in the `pgdata` volume, so it survives restarts. |
+| `migrate` | Applies the database migrations, then exits. It runs on every `up`, before the API starts. |
+| `api` | The API, reachable only through `web`. |
+| `web` | nginx: serves the built frontend and forwards `/api` to the API. The app and the API share one address, so no CORS setup is needed. |
+
+- `docker compose down` stops everything and keeps the data; `docker compose down -v` deletes the data too.
+- The containers' database is separate from your development database, and isn't published to your machine, so it can't clash with a local PostgreSQL. To reach it, uncomment `ports` under `db` in `docker-compose.yml` (port 5433).
+- After pulling changes, run `docker compose up --build` again to rebuild the images. New migrations are applied on the way up.
+- For day-to-day coding, `npm run dev` and `dotnet run` (above) are quicker, because they reload as you edit.
 
 ## Scripts
 
