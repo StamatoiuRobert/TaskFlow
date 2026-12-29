@@ -75,3 +75,9 @@ export async function createCommentAtTask(taskId: number, req: CreateCommentRequ
         }
     );
 }
+/** Search the user's tasks by name and description; all projects, or one when projectId is given. */
+export async function searchTasks(q: string, projectId?: number, signal?: AbortSignal): Promise<Task.TaskResponse[]>{
+    const params = new URLSearchParams({ q });
+    if (projectId !== undefined) params.set("projectId", String(projectId));
+    return await sendHTTPRequest<Task.TaskResponse[]>(`/tasks?${params}`, { signal });
+}

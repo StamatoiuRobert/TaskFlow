@@ -33,13 +33,14 @@ export async function deleteProject(projectId: number): Promise<void>{
 
 export async function getTasksInProject(
     projectId: number,
-    filters: { status?: Enum.TaskStatus; tagId?: number; priority?: Enum.TaskPriority } = {}
+    filters: { status?: Enum.TaskStatus; tagId?: number; priority?: Enum.TaskPriority; includeCompleted?: boolean } = {}
 ): Promise<Task.TaskResponse[]> {
     const params = new URLSearchParams();
     // Compare against undefined, not truthiness: Todo and Low are 0, which is falsy.
     if (filters.status !== undefined) params.set("status", String(filters.status));
     if (filters.tagId !== undefined) params.set("tagId", String(filters.tagId));
     if (filters.priority !== undefined) params.set("priority", String(filters.priority));
+    if (filters.includeCompleted) params.set("includeCompleted", "true");   // also timed-out done tasks
 
     const qs = params.toString();
     let path = `/projects/${projectId}/tasks`;

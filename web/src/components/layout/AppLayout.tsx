@@ -338,6 +338,7 @@ export default function AppLayout() {
     projectsVersion,
     user,
     setUser,
+    projects: projectsState.projects,
   }
   const onProjectsChanged = () => {
     projectsState.reload()

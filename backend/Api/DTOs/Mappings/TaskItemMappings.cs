@@ -45,7 +45,8 @@ public static class TaskItemMappings
     {
         if (t.Status != TaskItemStatus.Done)
             t.ExpiresAt = null;
-        else if (previous != TaskItemStatus.Done)
+        else if (previous != TaskItemStatus.Done || t.ExpiresAt <= DateTimeOffset.UtcNow)
+            // Becoming Done, or saving a completed task as Done again (revives it): a fresh countdown
             t.ExpiresAt = doneTimeoutMinutes is int m ? DateTimeOffset.UtcNow.AddMinutes(m) : null;
     }
 

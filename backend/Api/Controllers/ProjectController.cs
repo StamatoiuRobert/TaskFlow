@@ -85,6 +85,7 @@ public class ProjectsController(AppDatabaseContext db) : ControllerBase
         [FromQuery] TaskItemStatus? status,
         [FromQuery] int? tagId,
         [FromQuery] TaskItemPriority? priority,
+        [FromQuery] bool includeCompleted,   // also the done tasks whose timeout ran out
         CancellationToken ct
     )
     {
@@ -96,6 +97,8 @@ public class ProjectsController(AppDatabaseContext db) : ControllerBase
         var query = db.Tasks
             .AsNoTracking()
             .Where(t => t.ProjectId == ProjectId && t.OwnerId == CurrentUserId);
+        if(!includeCompleted)
+            query = query.Active();
         
         if(status is not null)
             query = query.Where(t => t.Status == status);

@@ -17,6 +17,49 @@ public class TaskItemController(AppDatabaseContext db): ControllerBase
     private int CurrentUserId =>
         int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
+    // GET /api/tasks?q=login&projectId=3
+    // Search the caller's tasks by name and description (case-insensitive, matches anywhere),
+    // across all projects or just one. Newest first, at most SearchLimit results.
+    private const int SearchLimit = 100;
+
+    [HttpGet]
+    public async Task<ActionResult<List<TaskItemResponse>>> SearchTasks(
+        [FromQuery] string? q,
+        [FromQuery] int? projectId,
+        CancellationToken ct)
+    {
+        var text = q?.Trim() ?? "";
+        if(text.Length == 0) return new List<TaskItemResponse>();
+        if(text.Length > 128) text = text[..128];
+
+        // Escape LIKE's wildcards so "50%" or "a_b" are searched literally
+        var pattern = "%" + text.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_") + "%";
+
+        var query = db.Tasks
+            .AsNoTracking()
+            .Where(t => t.OwnerId == CurrentUserId)
+            .Active()   // completed (timed-out) tasks aren't searched
+            .Where(t => EF.Functions.ILike(t.Name, pattern, @"\") || EF.Functions.ILike(t.Description, pattern, @"\"));
+        if(projectId is not null)
+            query = query.Where(t => t.ProjectId == projectId);
+
+        var tasks = await query
+            .OrderByDescending(t => t.CreatedAt)
+            .Take(SearchLimit)
+            .ToListAsync(ct);
+
+        // Tag ids for all results in one query
+        var taskIds = tasks.Select(t => t.Id).ToList();
+        var tagsByTask = (await db.TaskItemTags
+                .AsNoTracking()
+                .Where(l => taskIds.Contains(l.TaskItemId))
+                .ToListAsync(ct))
+            .GroupBy(l => l.TaskItemId)
+            .ToDictionary(g => g.Key, g => g.Select(l => l.TagId).ToList());
+
+        return tasks.Select(t => t.ToResponse(tagsByTask.GetValueOrDefault(t.Id))).ToList();
+    }
+
     [HttpGet("{taskId:int}")]
     public async Task<ActionResult<TaskItemResponse>> GetTaskById(int taskId, CancellationToken ct)
     {

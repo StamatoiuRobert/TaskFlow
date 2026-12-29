@@ -51,7 +51,7 @@ export default function DoneTasksCard({ user, busy, save, onSaved }: Props) {
         if (minutes === current) return;
         save(
             async () => onSaved(await updatePreferences({ doneTaskTimeoutMinutes: minutes })),
-            minutes === null ? "Done tasks are kept now" : `Done tasks are deleted ${formatMinutes(minutes)} after they're done`,
+            minutes === null ? "Done tasks stay in Done now" : `Done tasks move to Completed ${formatMinutes(minutes)} after they're done`,
         );
     };
 
@@ -69,11 +69,12 @@ export default function DoneTasksCard({ user, busy, save, onSaved }: Props) {
                     {!user ? (
                         <Skeleton className="h-4 w-64" />
                     ) : current === null ? (
-                        "Done tasks are kept until you delete them."
+                        "Done tasks stay in the Done column."
                     ) : (
                         <>
-                            A task is deleted <strong className="text-foreground">{formatMinutes(current)}</strong> after
-                            it's marked done. Moving it out of Done stops the countdown.
+                            A task moves to <strong className="text-foreground">Completed</strong>{" "}
+                            <strong className="text-foreground">{formatMinutes(current)}</strong> after it's marked done:
+                            off the board, but still there under "Show completed". Moving it out of Done stops the countdown.
                         </>
                     )}
                 </div>

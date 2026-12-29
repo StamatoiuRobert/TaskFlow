@@ -7,9 +7,10 @@ A task manager: projects with a three-column board (To do, In progress, Done), t
 - **Projects** in a sidebar, each with its own board. Create, rename, edit and delete projects; task counts per project.
 - **Tasks** with a name, description, status, priority, due date and tags. Create and edit them in a pop-up, rename them in place, or use the right-click menu.
 - **Drag and drop**: drag a card to another column to change its status, or onto a project in the sidebar to move it there.
-- **Tags** shared by everyone, each with its own colour. Create, rename and delete them, or show only the tasks with a given tag.
+- **Search** the names and descriptions of tasks in all projects, or only the open one; press `/` to jump to the search box.
+- **Tags** shared by everyone, each with its own colour. Create, rename and delete them, and filter the board (and search results) by several tags at once, matching any or all of them.
 - **Due dates**: cards show how long is left, turning yellow under a day and red under an hour. An hour before the deadline you get a reminder in the app and, if you allow it, a system notification.
-- **Done tasks timeout**: optionally, done tasks are deleted automatically after a time you choose.
+- **Done tasks timeout**: optionally, done tasks move to a hidden **Completed** column after a time you choose; "Show completed" brings it up, and dragging a task out revives it.
 - **Profile page**: change your name, profile picture and password, and set your preferences.
 - **Light and dark themes.**
 - Works on phones, tablets and desktops.
@@ -112,8 +113,8 @@ All endpoints are under `/api` and, apart from sign-up and sign-in, need a `Auth
 |---|---|
 | Auth | `POST /auth/register`, `POST /auth/login` |
 | User | `GET`, `PATCH`, `DELETE /user`; `POST /user/password`; `PUT`, `DELETE /user/avatar`; `PUT /user/preferences` |
-| Projects | `GET`, `POST /projects`; `GET`, `PUT`, `DELETE /projects/{id}`; `GET /projects/{id}/tasks` |
-| Tasks | `POST /tasks`; `GET`, `PUT`, `DELETE /tasks/{id}`; `PATCH /tasks/{id}/status`; `PATCH /tasks/{id}/project`; `GET /tasks/{id}/tags`; `POST`, `DELETE /tasks/{id}/tags/{tagId}`; `GET`, `POST /tasks/{id}/comments` |
+| Projects | `GET`, `POST /projects`; `GET`, `PUT`, `DELETE /projects/{id}`; `GET /projects/{id}/tasks` (`?includeCompleted=true` for timed-out tasks too) |
+| Tasks | `GET /tasks?q=…&projectId=…` (search); `POST /tasks`; `GET`, `PUT`, `DELETE /tasks/{id}`; `PATCH /tasks/{id}/status`; `PATCH /tasks/{id}/project`; `GET /tasks/{id}/tags`; `POST`, `DELETE /tasks/{id}/tags/{tagId}`; `GET`, `POST /tasks/{id}/comments` |
 | Tags | `GET`, `POST /tags`; `PATCH`, `DELETE /tags/{id}` |
 
 See `backend/Api/Api.http` for example requests, or Swagger UI for the full list.
