@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Dialog, DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import FormField from "@/components/forms/FormField";
+import PasswordField from "@/components/forms/PasswordField";
 import { changePassword } from "@/api/userApis";
 import { errorMessage, getValidationErrors, mapValidationErrors } from "@/api/client";
 import { POPUP_CLASS, POPUP_OVERLAY_CLASS } from "@/lib/popup";
@@ -86,26 +86,23 @@ function ChangePasswordForm({ onChanged }: { onChanged: () => void }) {
                 </Alert>
             )}
 
-            <FormField
+            <PasswordField
                 label="Current password"
-                type="password"
                 autoComplete="current-password"
                 value={current}
                 onChange={e => setCurrent(e.target.value)}
                 error={errors.currentPassword}
                 autoFocus
             />
-            <FormField
+            <PasswordField
                 label="New password"
-                type="password"
                 autoComplete="new-password"
                 value={next}
                 onChange={e => setNext(e.target.value)}
                 error={errors.newPassword}
             />
-            <FormField
+            <PasswordField
                 label="Repeat new password"
-                type="password"
                 autoComplete="new-password"
                 value={confirm}
                 onChange={e => setConfirm(e.target.value)}
