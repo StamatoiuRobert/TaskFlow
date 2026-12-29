@@ -1,0 +1,64 @@
+# The whole app in containers: `docker compose up --build`, then open http://localhost:8080
+# Needs a .env file next to this one (copy .env.example).
+#
+#   db       PostgreSQL; its data lives in the "pgdata" volume
+#   migrate  applies the EF migrations, then exits; runs on every `up` before the API starts
+#   api      the ASP.NET Core API (only reachable through web)
+#   web      nginx: serves the React app and forwards /api to the API
+
+x-api-env: &api-env
+  ConnectionStrings__Default: Host=db;Database=${POSTGRES_DB:-taskflow};Username=${POSTGRES_USER:-taskflow};Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+  Jwt__Key: ${JWT_KEY:?set JWT_KEY in .env}
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-taskflow}
+      POSTGRES_USER: ${POSTGRES_USER:-taskflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # Not published to your machine, so it can't clash with a local PostgreSQL on 5432.
+    # To reach it from your machine, uncomment (5433 on your side):
+    # ports:
+    #   - "5433:5432"
+
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: Api/Dockerfile
+      target: migrate
+    environment: *api-env
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Api/Dockerfile
+      target: api
+    restart: unless-stopped
+    environment: *api-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    build:
+      context: ./web
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:

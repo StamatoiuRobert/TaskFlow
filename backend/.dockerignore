@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+**/.vs/
+**/*.user
+**/.env
+**/.env.*
+# Local-only: development settings (database password), requests with real credentials
+**/appsettings.Development.json
+**/Seed.http
+**/Dockerfile
