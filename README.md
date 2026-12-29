@@ -6,7 +6,7 @@ A task manager: projects with a three-column board (To do, In progress, Done), t
 
 - **Projects** in a sidebar, each with its own board. Create, rename, edit and delete projects; task counts per project.
 - **Tasks** with a name, description, status, priority, due date and tags. Create and edit them in a pop-up, rename them in place, or use the right-click menu.
-- **Drag and drop**: drag a card to another column to change its status, or onto a project in the sidebar to move it there.
+- **Drag and drop**: drag a card to another column to change its status, or onto a project in the sidebar to move it there. Drag a column by its header to reorder the columns (or sort them by task count, most or fewest first); the order is remembered.
 - **Search** the names and descriptions of tasks in all projects, or only the open one; press `/` to jump to the search box.
 - **Tags** shared by everyone, each with its own colour. Create, rename and delete them, and filter the board (and search results) by several tags at once, matching any or all of them.
 - **Due dates**: cards show how long is left, turning yellow under a day and red under an hour. An hour before the deadline you get a reminder in the app and, if you allow it, a system notification.

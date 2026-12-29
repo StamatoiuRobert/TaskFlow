@@ -2,7 +2,7 @@ import type React from 'react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Circle, CircleCheck, CircleDot, Filter, FilterX, Pencil, Plus,
+  ArrowDown, ArrowDownWideNarrow, ArrowLeft, ArrowUpNarrowWide, ArrowRight, ArrowUp, Circle, CircleCheck, CircleDot, Filter, FilterX, Pencil, Plus,
   CircleCheckBig, ListFilterPlus, RotateCw, Search, Tags, TextCursorInput, Trash2, X, type LucideIcon,
 } from 'lucide-react'
 
@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Tooltip, TooltipTrigger } from '@/components/ui/tooltip'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import Task from '@/components/tasks/Task'
 import SearchResults from '@/components/tasks/SearchResults'
@@ -88,6 +89,10 @@ function subscribeWide(onChange: () => void) {
   mql.addEventListener('change', onChange)
   return () => mql.removeEventListener('change', onChange)
 }
+// Direction of the next "sort by task count": most tasks first, or fewest first. localStorage.
+const SORT_DIR_KEY = 'columnSortDir'
+type SortDir = 'desc' | 'asc'
+
 const useIsWide = () => useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE_QUERY).matches, () => true)
 
 const STATUS_ICONS: Record<TaskStatus, LucideIcon> = {
@@ -425,6 +430,22 @@ function ProjectBoard({ projectId }: { projectId: number }) {
 
   const isWide = useIsWide()
 
+  // One-time sort of the shown columns by how many tasks they show (as in their headers, so the
+  // search and tag filter count). Stable, so ties keep their order; a hidden Completed keeps its
+  // place. Each click flips the direction for the next one.
+  const [sortDir, setSortDir] = useState<SortDir>(() => (localStorage.getItem(SORT_DIR_KEY) === 'asc' ? 'asc' : 'desc'))
+  const sortByCount = (shown: ColumnKey[], count: (key: ColumnKey) => number) => {
+    const sign = sortDir === 'desc' ? -1 : 1
+    const sorted = [...shown].sort((a, b) => sign * (count(a) - count(b)))
+    let next = 0
+    saveColumnOrder(columnOrder.map(k => (shown.includes(k) ? sorted[next++] : k)))
+    setAnnouncement(`Columns sorted: ${sortDir === 'desc' ? 'most' : 'fewest'} tasks first`)
+    const flipped = sortDir === 'desc' ? 'asc' : 'desc'
+    setSortDir(flipped)
+    localStorage.setItem(SORT_DIR_KEY, flipped)
+  }
+  const sortLabel = `Sort columns by task count, ${sortDir === 'desc' ? 'most' : 'fewest'} first`
+
   const columnMenu = (key: ColumnKey, shown: ColumnKey[]): ContextMenuEntry[] => {
     const i = shown.indexOf(key)
     return [
@@ -693,6 +714,18 @@ function ProjectBoard({ projectId }: { projectId: number }) {
           />
           Show completed
         </label>
+        <TooltipTrigger delay={300}>
+          <Button
+            variant="outline"
+            onPress={() => sortByCount(shownColumns, k => tasksIn(k).length)}
+            isDisabled={!data || searchingAll}
+            aria-label={sortLabel}
+          >
+            {sortDir === 'desc' ? <ArrowDownWideNarrow /> : <ArrowUpNarrowWide />}
+            <span className="max-sm:sr-only">Sort</span>
+          </Button>
+          <Tooltip>{sortLabel}</Tooltip>
+        </TooltipTrigger>
         <Button onPress={() => newTask()} isDisabled={!data}>
           <Plus /> New task
         </Button>
