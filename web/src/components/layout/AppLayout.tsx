@@ -37,6 +37,8 @@ import InlineRename from '@/components/common/InlineRename'
 import EditProjectDialog from '@/components/projects/EditProjectDialog'
 import ConfirmDialog from '@/components/common/ConfirmDialog'
 import ThemeToggle from '@/components/common/ThemeToggle'
+import DueReminderToasts from '@/components/common/DueReminderToasts'
+import { useDueReminders } from '@/hooks/useDueReminders'
 import { getValidStoredToken } from '@/lib/auth'
 import type { ProjectResponse } from '@/types/project'
 import type { UserResponse } from '@/types/user'
@@ -318,6 +320,8 @@ function UserFooter({ user }: { user: UserResponse | null }) {
 export default function AppLayout() {
   const navigate = useNavigate()
   const projectsState = useProjects()
+  // "Due in under an hour" reminders for tasks in every project (in-app + system notification)
+  const { reminders, dismiss: dismissReminder } = useDueReminders(projectsState.projects, id => navigate(`/projects/${id}`))
   const [projectsVersion, setProjectsVersion] = useState(0)
   const [user, setUser] = useState<UserResponse | null>(null)
 
@@ -374,6 +378,11 @@ export default function AppLayout() {
         <SidebarInset>
           <Outlet context={context} />
         </SidebarInset>
+        <DueReminderToasts
+          reminders={reminders}
+          onOpen={r => navigate(`/projects/${r.projectId}`)}
+          onDismiss={dismissReminder}
+        />
       </SidebarProvider>
     </AriaRouterProvider>
   )
