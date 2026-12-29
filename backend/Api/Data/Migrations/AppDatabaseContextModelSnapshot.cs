@@ -275,6 +275,10 @@ partial class AppDatabaseContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("avatar_url");
 
+                b.Property<string>("CustomThemes")
+                    .HasColumnType("text")
+                    .HasColumnName("custom_themes");
+
                 b.Property<int?>("DoneTaskTimeoutMinutes")
                     .HasColumnType("integer")
                     .HasColumnName("done_task_timeout_minutes");

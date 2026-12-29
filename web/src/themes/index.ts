@@ -40,7 +40,63 @@ export const THEMES: ThemeFile[] = [mint, ocean, amber, christmas, gold, highCon
 
 export const DEFAULT_THEME_ID = "mint";
 
-/** The theme with this id, or the default one if there's none (e.g. a theme that was removed). */
-export function findTheme(id: string | null | undefined): ThemeFile {
-    return THEMES.find(t => t.id === id) ?? THEMES.find(t => t.id === DEFAULT_THEME_ID)!;
+export const DEFAULT_THEME: ThemeFile = mint;
+
+/** Every colour a palette needs, in file order. */
+export const THEME_TOKENS = Object.keys(mint.light) as ThemeToken[];
+
+export const MAX_CUSTOM_THEMES = 20;
+const ID_PATTERN = /^[a-z0-9-]{1,32}$/;
+const MAX_NAME = 40;
+const MAX_DESCRIPTION = 200;
+
+/**
+ * Checks a theme file from outside the app (an imported JSON file, or one saved on the account) and returns
+ * a clean copy: only the known colour keys, each one a plain colour the browser understands.
+ * Throws an Error with a readable message otherwise.
+ */
+export function parseThemeFile(data: unknown): ThemeFile {
+    if (!isObject(data)) throw new Error("A theme file must be a JSON object.");
+    const { id, name, description } = data;
+    if (typeof id !== "string" || !ID_PATTERN.test(id)) {
+        throw new Error('"id" must be 1-32 lowercase letters, digits or dashes, e.g. "my-theme".');
+    }
+    if (typeof name !== "string" || !name.trim() || name.trim().length > MAX_NAME) {
+        throw new Error(`"name" must be some text, at most ${MAX_NAME} characters.`);
+    }
+    if (description !== undefined && typeof description !== "string") {
+        throw new Error('"description" must be text.');
+    }
+    return {
+        id,
+        name: name.trim(),
+        description: (description ?? "").trim().slice(0, MAX_DESCRIPTION),
+        light: parsePalette(data.light, "light"),
+        dark: parsePalette(data.dark, "dark"),
+    };
+}
+
+function parsePalette(palette: unknown, mode: "light" | "dark"): ThemeTokens {
+    if (!isObject(palette)) throw new Error(`"${mode}" is missing: it should hold the ${mode} mode's colours.`);
+
+    const missing = THEME_TOKENS.filter(key => typeof palette[key] !== "string");
+    if (missing.length) throw new Error(`"${mode}" is missing ${list(missing)}.`);
+
+    // A plain colour only: no var() (could point at anything) or url() (would load something)
+    const invalid = THEME_TOKENS.filter(key => {
+        const value = (palette[key] as string).trim();
+        return /\b(var|url|env|attr)\s*\(/i.test(value) || !CSS.supports("color", value);
+    });
+    if (invalid.length) throw new Error(`"${mode}" has colours the browser doesn't understand: ${list(invalid)}.`);
+
+    return Object.fromEntries(THEME_TOKENS.map(key => [key, (palette[key] as string).trim()])) as ThemeTokens;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function list(keys: string[]) {
+    const quoted = keys.map(k => `"${k}"`);
+    return quoted.length > 4 ? `${quoted.slice(0, 4).join(", ")} and ${quoted.length - 4} more` : quoted.join(", ");
 }

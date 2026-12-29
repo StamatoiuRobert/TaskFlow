@@ -1,17 +1,13 @@
 import { useState } from "react";
-import { Bell, Check, Monitor, Moon, Palette, Sun, Timer } from "lucide-react";
+import { Bell, Check, Timer } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { savePreferences } from "@/api/userApis";
-import ThemeCarousel from "@/components/profile/ThemeCarousel";
-import { useThemeState } from "@/hooks/useTheme";
 import { formatMinutes, MAX_TIMEOUT_MINUTES, MINUTES, type DurationUnit } from "@/lib/duration";
-import { setThemePrefs, type ThemeMode } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import { THEMES } from "@/themes";
 import type { UserResponse } from "@/types/user";
 
 // One-click choices; anything else goes through "Custom"
@@ -207,50 +203,6 @@ export function ReminderCard() {
         <Card>
             <CardContent className="text-sm">
                 <ReminderSection />
-            </CardContent>
-        </Card>
-    );
-}
-
-const MODES: { mode: ThemeMode; label: string; icon: typeof Sun }[] = [
-    { mode: "light", label: "Light", icon: Sun },
-    { mode: "dark", label: "Dark", icon: Moon },
-    { mode: "system", label: "System", icon: Monitor },
-];
-
-/** Theme picker: a carousel of the preset themes (src/themes) plus light / dark / system. Applies at once. */
-export function ThemeCard() {
-    const { themeId, mode, resolved } = useThemeState();
-
-    return (
-        <Card>
-            <CardContent className="flex flex-col gap-3 text-sm">
-                <div className="flex items-center gap-3">
-                    <Palette className="size-4 text-muted-foreground" />
-                    <span className="text-base font-semibold">Theme</span>
-                </div>
-                <p className="text-muted-foreground">
-                    The colours of the whole app. Every theme comes in a light and a dark version.
-                </p>
-                <ThemeCarousel
-                    themes={THEMES}
-                    selectedId={themeId}
-                    resolved={resolved}
-                    onSelect={id => setThemePrefs({ themeId: id })}
-                />
-                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Light or dark">
-                    {MODES.map(m => (
-                        <Button
-                            key={m.mode}
-                            size="sm"
-                            variant={mode === m.mode ? "default" : "outline"}
-                            aria-pressed={mode === m.mode}
-                            onPress={() => setThemePrefs({ mode: m.mode })}
-                        >
-                            <m.icon /> {m.label}
-                        </Button>
-                    ))}
-                </div>
             </CardContent>
         </Card>
     );

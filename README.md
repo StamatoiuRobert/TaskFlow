@@ -12,7 +12,7 @@ A task manager: projects with a three-column board (To do, In progress, Done), t
 - **Due dates**: cards show how long is left, turning yellow under a day and red under an hour. An hour before the deadline you get a reminder in the app and, if you allow it, a system notification.
 - **Done tasks timeout**: optionally, done tasks move to a hidden **Completed** column after a time you choose; "Show completed" brings it up, and dragging a task out revives it.
 - **Profile page**: change your name, profile picture and password, and set your preferences.
-- **Themes**: Mint, Ocean, Amber, Christmas, Gold and High contrast, each in a light and a dark version, plus a System mode that follows your device. Pick one from a carousel on the profile page; the colours fade over half a second, and your choice is saved to your account.
+- **Themes**: Mint, Ocean, Amber, Christmas, Gold and High contrast, each in a light and a dark version, plus a System mode that follows your device. Pick one from a carousel on the profile page; the colours fade over half a second, and your choice is saved to your account. You can also import theme files from other people, and export any theme to share it or as a starting point for your own.
 - Works on phones, tablets and desktops.
 
 ## Tech stack
@@ -125,6 +125,8 @@ Each theme is a JSON file in `web/src/themes` with a light and a dark palette:
 
 Each palette needs every colour key that `mint.json` has. These are the CSS variables in `web/src/index.css`, without the `--`. If a key is missing, `npm run build` stops with a type error. Status, priority and tag colours stay the same in every theme.
 
+You don’t need to rebuild to try a theme: on the profile page, **Import theme…** loads a theme file into the carousel and saves it to your account. An imported theme can’t reuse a built-in id. Importing a file with the same id as an earlier import replaces that theme. You can have up to 20 imported themes.
+
 ## API overview
 
 All endpoints are under `/api` and, apart from sign-up and sign-in, need a `Authorization: Bearer <token>` header.
@@ -132,7 +134,7 @@ All endpoints are under `/api` and, apart from sign-up and sign-in, need a `Auth
 | Area | Endpoints |
 |---|---|
 | Auth | `POST /auth/register`, `POST /auth/login` |
-| User | `GET`, `PATCH`, `DELETE /user`; `POST /user/password`; `PUT`, `DELETE /user/avatar`; `PUT /user/preferences` |
+| User | `GET`, `PATCH`, `DELETE /user`; `POST /user/password`; `PUT`, `DELETE /user/avatar`; `PUT /user/preferences`; `GET`, `PUT /user/themes` (imported themes) |
 | Projects | `GET`, `POST /projects`; `GET`, `PUT`, `DELETE /projects/{id}`; `GET /projects/{id}/tasks` (`?includeCompleted=true` for timed-out tasks too) |
 | Tasks | `GET /tasks?q=…&projectId=…` (search); `POST /tasks`; `GET`, `PUT`, `DELETE /tasks/{id}`; `PATCH /tasks/{id}/status`; `PATCH /tasks/{id}/project`; `GET /tasks/{id}/tags`; `POST`, `DELETE /tasks/{id}/tags/{tagId}`; `GET`, `POST /tasks/{id}/comments` |
 | Tags | `GET`, `POST /tags`; `PATCH`, `DELETE /tags/{id}` |

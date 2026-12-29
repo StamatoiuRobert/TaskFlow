@@ -42,8 +42,8 @@ import { useDueReminders } from '@/hooks/useDueReminders'
 import { getValidStoredToken } from '@/lib/auth'
 import type { ProjectResponse } from '@/types/project'
 import type { UserResponse } from '@/types/user'
-import { getCurrentUser } from '@/api/userApis'
-import { adoptSavedTheme } from '@/lib/theme'
+import { getCurrentUser, getCustomThemes } from '@/api/userApis'
+import { adoptSavedTheme, parseThemeList, setCustomThemes } from '@/lib/theme'
 import { useThemeSync } from '@/hooks/useTheme'
 import { Skeleton } from '@/components/ui/skeleton'
 import UserAvatar from '@/components/common/UserAvatar'
@@ -329,10 +329,13 @@ export default function AppLayout() {
 
   useEffect(() => {
     let cancelled = false
-    getCurrentUser()
-      .then(u => {
+    Promise.all([getCurrentUser(), getCustomThemes().catch(() => null)])
+      .then(([u, customThemes]) => {
         if (cancelled) return
-        adoptSavedTheme(u)   // signing in on another device brings your theme along
+        // Signing in on another device brings your theme along. Imported themes first, so a saved
+        // imported theme can be found (null: couldn't load them, keep the ones cached in this browser)
+        if (customThemes !== null) setCustomThemes(parseThemeList(customThemes), { fade: false })
+        adoptSavedTheme(u)
         setUser(u)
       })
       .catch(() => {})   // no name then: the footer keeps showing the email

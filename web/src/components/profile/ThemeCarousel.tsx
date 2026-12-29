@@ -1,7 +1,8 @@
 import type React from "react";
-import { useRef } from "react";
-import { ChevronLeft, ChevronRight, Moon, Sun } from "lucide-react";
+import { useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Moon, Sun, Trash2 } from "lucide-react";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Mode } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -18,13 +19,16 @@ type Props = {
     resolved: Mode;
     /** Called for every step: moving to a theme selects it. */
     onSelect: (id: string) => void;
+    /** Imported themes get a "Custom" badge and a remove button. */
+    isCustom: (id: string) => boolean;
+    onRemove: (id: string) => void;
 };
 
 /**
  * One theme at a time, with arrows and dots underneath. Also moves with the Left/Right keys and a swipe.
  * Arrows wrap around (after the last theme comes the first).
  */
-export default function ThemeCarousel({ themes, selectedId, resolved, onSelect }: Props) {
+export default function ThemeCarousel({ themes, selectedId, resolved, onSelect, isCustom, onRemove }: Props) {
     const index = Math.max(0, themes.findIndex(t => t.id === selectedId));
     const go = (step: number) => onSelect(themes[(index + step + themes.length) % themes.length].id);
     const swipeStart = useRef<number | null>(null);
@@ -60,10 +64,14 @@ export default function ThemeCarousel({ themes, selectedId, resolved, onSelect }
                             role="group"
                             aria-roledescription="slide"
                             aria-label={`${theme.name}, ${i + 1} of ${themes.length}`}
-                            aria-hidden={i !== index}
+                            inert={i !== index}
                             className="w-full shrink-0 p-1"
                         >
-                            <Slide theme={theme} resolved={resolved} />
+                            <Slide
+                                theme={theme}
+                                resolved={resolved}
+                                onRemove={isCustom(theme.id) ? () => onRemove(theme.id) : undefined}
+                            />
                         </div>
                     ))}
                 </div>
@@ -103,7 +111,9 @@ export default function ThemeCarousel({ themes, selectedId, resolved, onSelect }
     );
 }
 
-function Slide({ theme, resolved }: { theme: ThemeFile; resolved: Mode }) {
+function Slide({ theme, resolved, onRemove }: { theme: ThemeFile; resolved: Mode; onRemove?: () => void }) {
+    const [confirming, setConfirming] = useState(false);
+
     return (
         <div className="flex flex-col gap-2 rounded-xl border p-3">
             {(["light", "dark"] as const).map(mode => {
@@ -127,9 +137,29 @@ function Slide({ theme, resolved }: { theme: ThemeFile; resolved: Mode }) {
                     </div>
                 );
             })}
-            <div className="pt-1">
-                <div className="font-semibold">{theme.name}</div>
-                <p className="text-xs text-muted-foreground">{theme.description}</p>
+            <div className="flex items-start gap-2 pt-1">
+                <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                        <span className="truncate font-semibold">{theme.name}</span>
+                        {onRemove && <Badge variant="outline">Custom</Badge>}
+                    </div>
+                    <p className="text-xs break-words text-muted-foreground">{theme.description}</p>
+                </div>
+                {onRemove && (confirming ? (
+                    <div className="flex shrink-0 gap-1">
+                        <Button size="xs" variant="destructive" onPress={onRemove}>Remove</Button>
+                        <Button size="xs" variant="ghost" onPress={() => setConfirming(false)}>Keep</Button>
+                    </div>
+                ) : (
+                    <Button
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label={`Remove the ${theme.name} theme`}
+                        onPress={() => setConfirming(true)}
+                    >
+                        <Trash2 />
+                    </Button>
+                ))}
             </div>
         </div>
     );

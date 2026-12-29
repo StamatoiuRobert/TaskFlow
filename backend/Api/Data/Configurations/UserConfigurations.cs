@@ -20,5 +20,6 @@ public class UserConfigs: IEntityTypeConfiguration<User>
         e.Property(u => u.AvatarUrl).HasColumnType("text");
         e.Property(u => u.ThemeId).HasMaxLength(32);
         e.Property(u => u.ThemeMode).HasMaxLength(8);
+        e.Property(u => u.CustomThemes).HasColumnType("text");
     }
 }
