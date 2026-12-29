@@ -35,13 +35,27 @@ import type { TagResponse } from '@/types/tag'
 
 type BadgeVariant = React.ComponentProps<typeof Badge>['variant']
 
-// place: where the column sits when only two fit (sm–lg). In progress spans two rows on the
-// right, so Done goes straight under To do instead of below the taller of the two.
-const COLUMNS: { status: TaskStatus; variant: BadgeVariant; done?: boolean; place: string }[] = [
-  { status: TaskStatus.Todo, variant: 'secondary', place: '' },
-  { status: TaskStatus.InProgress, variant: 'default', place: 'sm:row-span-2 lg:row-span-1' },
-  { status: TaskStatus.Done, variant: 'outline', done: true, place: 'sm:col-start-1 lg:col-start-auto' },
+const COLUMNS: { status: TaskStatus; variant: BadgeVariant; done?: boolean }[] = [
+  { status: TaskStatus.Todo, variant: 'secondary' },
+  { status: TaskStatus.InProgress, variant: 'default' },
+  { status: TaskStatus.Done, variant: 'outline', done: true },
 ]
+
+// When only two columns fit (sm–lg), Done goes under whichever of To do / In progress has fewer
+// tasks, and the other one spans both rows, so neither side is left with a gap.
+// (Full class names spelled out so Tailwind finds them.)
+const TWO_COLUMN_PLACES = {
+  doneLeft: {
+    [TaskStatus.Todo]: '',
+    [TaskStatus.InProgress]: 'sm:row-span-2 lg:row-span-1',
+    [TaskStatus.Done]: 'sm:col-start-1 lg:col-start-auto',
+  },
+  doneRight: {
+    [TaskStatus.Todo]: 'sm:row-span-2 lg:row-span-1',
+    [TaskStatus.InProgress]: '',
+    [TaskStatus.Done]: 'sm:col-start-2 lg:col-start-auto',
+  },
+} satisfies Record<string, Record<TaskStatus, string>>
 
 const STATUS_ICONS: Record<TaskStatus, LucideIcon> = {
   [TaskStatus.Todo]: Circle,
@@ -303,6 +317,11 @@ function ProjectBoard({ projectId }: { projectId: number }) {
       (!q || t.name.toLowerCase().includes(q) || (t.description ?? '').toLowerCase().includes(q)))
   })()
 
+  const countOf = (status: TaskStatus) => visibleTasks.filter(t => t.status === status).length
+  const places = countOf(TaskStatus.Todo) <= countOf(TaskStatus.InProgress)
+    ? TWO_COLUMN_PLACES.doneLeft
+    : TWO_COLUMN_PLACES.doneRight
+
   return (
     // Large screens: exactly one screen tall, and each column scrolls on its own.
     // Smaller screens: the page grows and scrolls as a whole.
@@ -380,7 +399,7 @@ function ProjectBoard({ projectId }: { projectId: number }) {
                 disabled={!data}
                 priority={MENU_PRIORITY.column}
                 wrapperProps={columnDropProps(column.status)}
-                className={cn(column.place, 'lg:flex lg:max-h-full lg:min-h-0 lg:flex-col')}
+                className={cn(places[column.status], 'lg:flex lg:max-h-full lg:min-h-0 lg:flex-col')}
               >
               <section
                 className={cn(
