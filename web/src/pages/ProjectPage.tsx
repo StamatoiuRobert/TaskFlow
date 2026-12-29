@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import {
   ArrowDown, ArrowRight, ArrowUp, Circle, CircleCheck, CircleDot, Filter, FilterX, Pencil, Plus,
-  CircleCheckBig, RotateCw, Search, Tags, TextCursorInput, Trash2, X, type LucideIcon,
+  CircleCheckBig, ListFilterPlus, RotateCw, Search, Tags, TextCursorInput, Trash2, X, type LucideIcon,
 } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
@@ -14,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import Task from '@/components/tasks/Task'
 import SearchResults from '@/components/tasks/SearchResults'
+import TagFilterPopover, { ModeSwitch, type TagMode } from '@/components/tasks/TagFilterPopover'
 import TaskDragPreview from '@/components/tasks/TaskDragPreview'
 import { endTaskDrag, startTaskDrag, taskDropTarget } from '@/lib/taskDrag'
 import { cn } from '@/lib/utils'
@@ -179,7 +180,14 @@ function ProjectBoard({ projectId }: { projectId: number }) {
   // Tag being renamed, and on which card (the text field appears only on the card you right-clicked)
   const [renamingTag, setRenamingTag] = useState<{ taskId: number; tagId: number } | null>(null)
   const [deletingTag, setDeletingTag] = useState<TagResponse | null>(null)
-  const [tagFilter, setTagFilter] = useState<number | null>(null)
+  // Tag filter: tasks with any (or all) of these tags; empty = no filter
+  const [tagFilter, setTagFilter] = useState<number[]>([])
+  const [tagMode, setTagMode] = useState<TagMode>('any')
+  const toggleTagFilter = (tagId: number) =>
+    setTagFilter(f => (f.includes(tagId) ? f.filter(id => id !== tagId) : [...f, tagId]))
+  const hasFilterTags = (ids: number[]) =>
+    tagFilter.length === 0 ||
+    (tagMode === 'any' ? tagFilter.some(id => ids.includes(id)) : tagFilter.every(id => ids.includes(id)))
   // The Completed column (done tasks whose timeout ran out): off by default, remembered
   const [showCompleted, setShowCompleted] = useState(() => localStorage.getItem(SHOW_COMPLETED_KEY) === '1')
   const toggleCompleted = (on: boolean) => {
@@ -233,7 +241,7 @@ function ProjectBoard({ projectId }: { projectId: number }) {
       tags: d.tags.filter(x => x.id !== tag.id),
       tasks: d.tasks.map(t => ({ ...t, tagIds: t.tagIds.filter(id => id !== tag.id) })),
     })
-    if (tagFilter === tag.id) setTagFilter(null)
+    setTagFilter(f => f.filter(id => id !== tag.id))
     setDeletingTag(null)
   }
 
@@ -289,9 +297,12 @@ function ProjectBoard({ projectId }: { projectId: number }) {
     return [
       { label: 'Rename tag', icon: TextCursorInput, onSelect: () => setRenamingTag({ taskId: t.id, tagId: tag.id }) },
       { label: 'Remove from this task', icon: X, onSelect: () => removeTag(t.id, tag.id) },
-      tagFilter === tag.id
-        ? { label: 'Show all tasks', icon: FilterX, onSelect: () => setTagFilter(null) }
-        : { label: `Show only “${tag.name}”`, icon: Filter, onSelect: () => setTagFilter(tag.id) },
+      tagFilter.length === 1 && tagFilter[0] === tag.id
+        ? { label: 'Show all tasks', icon: FilterX, onSelect: () => setTagFilter([]) }
+        : { label: `Show only “${tag.name}”`, icon: Filter, onSelect: () => setTagFilter([tag.id]) },
+      tagFilter.includes(tag.id)
+        ? { label: 'Remove from filter', icon: FilterX, onSelect: () => toggleTagFilter(tag.id) }
+        : { label: 'Add to filter', icon: ListFilterPlus, onSelect: () => toggleTagFilter(tag.id) },
       { separator: true },
       { label: 'Delete tag everywhere…', icon: Trash2, destructive: true, onSelect: () => setDeletingTag(tag) },
     ]
@@ -379,7 +390,7 @@ function ProjectBoard({ projectId }: { projectId: number }) {
   // The board's own search ("This project") and tag filter, for live and completed tasks alike
   const matches = (t: TaskResponse) => {
     const q = scope === 'project' ? search.trim().toLowerCase() : ''
-    return (tagFilter === null || t.tagIds.includes(tagFilter)) &&
+    return hasFilterTags(t.tagIds) &&
       (!q || t.name.toLowerCase().includes(q) || (t.description ?? '').toLowerCase().includes(q))
   }
   const visibleTasks = liveTasks.filter(matches)
@@ -444,7 +455,7 @@ function ProjectBoard({ projectId }: { projectId: number }) {
 
         {data && tasks.length === 0 && (
           <p className="px-1 py-4 text-center text-xs text-muted-foreground">
-            {search || tagFilter !== null
+            {search || tagFilter.length > 0
               ? 'No matching tasks'
               : completed ? 'Done tasks land here when their timeout runs out' : 'Nothing here'}
           </p>
@@ -546,13 +557,22 @@ function ProjectBoard({ projectId }: { projectId: number }) {
             ))}
           </div>
         </div>
+        <TagFilterPopover
+          tags={data?.tags ?? []}
+          selected={tagFilter}
+          mode={tagMode}
+          onToggle={toggleTagFilter}
+          onModeChange={setTagMode}
+          onClear={() => setTagFilter([])}
+          isDisabled={!data}
+        />
         {/* Fourth column with the done tasks whose timeout ran out */}
         <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs font-medium text-muted-foreground select-none hover:text-foreground">
           <input
             type="checkbox"
             checked={showCompleted}
             onChange={e => toggleCompleted(e.target.checked)}
-            className="size-3.5 accent-(--primary)"
+            className="size-3.5 accent-primary"
           />
           Show completed
         </label>
@@ -561,14 +581,31 @@ function ProjectBoard({ projectId }: { projectId: number }) {
         </Button>
       </header>
 
-      {(tagFilter !== null || actionError) && (
+      {(tagFilter.length > 0 || actionError) && (
         <div className="flex flex-wrap items-center gap-2 border-b px-6 py-2 text-sm">
-          {tagFilter !== null && tagsById.get(tagFilter) && (
-            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-              Showing only
-              <Tag name={tagsById.get(tagFilter)!.name} color={tagsById.get(tagFilter)!.color} />
-              <Button variant="ghost" size="icon-xs" onPress={() => setTagFilter(null)} aria-label="Show all tasks">
-                <X />
+          {tagFilter.length > 0 && (
+            <span className="inline-flex flex-wrap items-center gap-1.5 text-muted-foreground">
+              Showing tasks with
+              {tagFilter.length > 1 && <ModeSwitch mode={tagMode} onChange={setTagMode} />}
+              {tagFilter.length > 1 && 'of'}
+              {tagFilter.map(id => {
+                const tag = tagsById.get(id)
+                return tag && (
+                  <span key={id} className="inline-flex items-center">
+                    <Tag name={tag.name} color={tag.color} />
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      onPress={() => toggleTagFilter(id)}
+                      aria-label={`Stop filtering by ${tag.name}`}
+                    >
+                      <X />
+                    </Button>
+                  </span>
+                )
+              })}
+              <Button variant="link" size="sm" className="h-auto p-0 text-xs" onPress={() => setTagFilter([])}>
+                Clear all
               </Button>
             </span>
           )}
@@ -592,7 +629,7 @@ function ProjectBoard({ projectId }: { projectId: number }) {
         </div>
       ) : searchingAll ? (
         <div className="flex-1 lg:min-h-0 lg:overflow-y-auto">
-          <SearchResults query={search} projects={projects} tagsById={tagsById} onOpen={openSearchResult} now={now} />
+          <SearchResults query={search} projects={projects} tagsById={tagsById} onOpen={openSearchResult} now={now} matchesTags={hasFilterTags} />
         </div>
       ) : (
         // Phones and lg: the columns are direct grid items, in status order (order-N).

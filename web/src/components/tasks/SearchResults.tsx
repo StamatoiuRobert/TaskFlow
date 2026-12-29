@@ -22,12 +22,14 @@ type Props = {
     onOpen: (task: TaskResponse) => void;
     /** Current time (ms) for the due date and timeout markers. */
     now: number;
+    /** The board's tag filter: results without the chosen tags are left out. */
+    matchesTags: (tagIds: number[]) => boolean;
 };
 
 type Answer = { query: string; tasks: TaskResponse[] } | { query: string; error: string };
 
 /** Search results from every project, grouped by project, newest first. */
-export default function SearchResults({ query, projects, tagsById, onOpen, now }: Props) {
+export default function SearchResults({ query, projects, tagsById, onOpen, now, matchesTags }: Props) {
     const q = query.trim();
     const [answer, setAnswer] = useState<Answer | null>(null);
 
@@ -54,26 +56,31 @@ export default function SearchResults({ query, projects, tagsById, onOpen, now }
         return <p className="p-6 text-center text-sm text-destructive">Search failed: {answer.error}</p>;
     }
 
-    if (answer.tasks.length === 0) {
+    // The board's tag filter applies to these results too
+    const tasks = answer.tasks.filter(t => matchesTags(t.tagIds));
+
+    if (tasks.length === 0) {
         return (
             <div className="flex flex-col items-center gap-2 p-10 text-center text-sm text-muted-foreground">
                 <SearchX className="size-8" />
-                No tasks match “{q}” in any project.
+                {answer.tasks.length === 0
+                    ? <>No tasks match “{q}” in any project.</>
+                    : <>None of the {answer.tasks.length} tasks matching “{q}” have the tags you're filtering by.</>}
             </div>
         );
     }
 
     // Group by project, in the sidebar's order
     const byProject = new Map<number, TaskResponse[]>();
-    for (const t of answer.tasks) byProject.set(t.projectId, [...(byProject.get(t.projectId) ?? []), t]);
+    for (const t of tasks) byProject.set(t.projectId, [...(byProject.get(t.projectId) ?? []), t]);
     const groups = projects.filter(p => byProject.has(p.id));
 
     return (
         <div className="flex flex-col gap-6 p-6">
             <p className="text-sm text-muted-foreground">
-                {answer.tasks.length} {answer.tasks.length === 1 ? "task" : "tasks"} in {groups.length}{" "}
+                {tasks.length} {tasks.length === 1 ? "task" : "tasks"} in {groups.length}{" "}
                 {groups.length === 1 ? "project" : "projects"}
-                {answer.tasks.length >= 100 && " (showing the newest 100)"}
+                {answer.tasks.length >= 100 && " (searched the newest 100)"}
             </p>
             {groups.map(project => (
                 <section key={project.id} className="flex flex-col gap-2">
