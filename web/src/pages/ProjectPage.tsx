@@ -1,8 +1,8 @@
 import type React from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import {
-  ArrowDown, ArrowRight, ArrowUp, Circle, CircleCheck, CircleDot, Filter, FilterX, Pencil, Plus,
+  ArrowDown, ArrowDownWideNarrow, ArrowLeft, ArrowUpNarrowWide, ArrowRight, ArrowUp, Circle, CircleCheck, CircleDot, Filter, FilterX, Pencil, Plus,
   CircleCheckBig, ListFilterPlus, RotateCw, Search, Tags, TextCursorInput, Trash2, X, type LucideIcon,
 } from 'lucide-react'
 
@@ -11,12 +11,14 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Tooltip, TooltipTrigger } from '@/components/ui/tooltip'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import Task from '@/components/tasks/Task'
 import SearchResults from '@/components/tasks/SearchResults'
 import TagFilterPopover, { ModeSwitch, type TagMode } from '@/components/tasks/TagFilterPopover'
 import TaskDragPreview from '@/components/tasks/TaskDragPreview'
 import { endTaskDrag, startTaskDrag, taskDropTarget } from '@/lib/taskDrag'
+import { columnDropTarget, endColumnDrag, mergeDropProps, startColumnDrag } from '@/lib/columnDrag'
 import { cn } from '@/lib/utils'
 import { isExpired } from '@/lib/duration'
 import EditTaskDialog, { type TaskDialogTarget } from '@/components/tasks/EditTaskDialog'
@@ -65,6 +67,33 @@ function packIntoTwo(counts: number[]): [number[], number[]] {
 }
 
 const SHOW_COMPLETED_KEY = 'showCompleted'   // localStorage: '1' when the Completed column is shown
+
+// Column order, the same on every board; dragged by the column headers. localStorage, as JSON.
+const COLUMN_ORDER_KEY = 'columnOrder'
+const DEFAULT_ORDER: ColumnKey[] = [...COLUMNS.map(c => c.status), 'completed']
+
+/** The saved order, if it still lists every column exactly once; otherwise the default. */
+function loadColumnOrder(): ColumnKey[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(COLUMN_ORDER_KEY) ?? 'null')
+    if (Array.isArray(saved) && saved.length === DEFAULT_ORDER.length &&
+        DEFAULT_ORDER.every(k => saved.includes(k))) return saved as ColumnKey[]
+  } catch { /* not JSON: use the default */ }
+  return DEFAULT_ORDER
+}
+
+// lg and up the columns sit in a row (move left/right); below that they stack (move up/down)
+const WIDE_QUERY = '(min-width: 64rem)'
+function subscribeWide(onChange: () => void) {
+  const mql = window.matchMedia(WIDE_QUERY)
+  mql.addEventListener('change', onChange)
+  return () => mql.removeEventListener('change', onChange)
+}
+// Direction of the next "sort by task count": most tasks first, or fewest first. localStorage.
+const SORT_DIR_KEY = 'columnSortDir'
+type SortDir = 'desc' | 'asc'
+
+const useIsWide = () => useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE_QUERY).matches, () => true)
 
 const STATUS_ICONS: Record<TaskStatus, LucideIcon> = {
   [TaskStatus.Todo]: Circle,
@@ -347,9 +376,97 @@ function ProjectBoard({ projectId }: { projectId: number }) {
       over => setOverColumn(over ? status : c => (c === status ? null : c)),
     )
 
-  const columnMenu = (status: TaskStatus): ContextMenuEntry[] => [
-    { label: `New task in “${taskStatusLabels[status]}”`, icon: Plus, onSelect: () => newTask(status) },
-  ]
+  // ── Column order ────────────────────────────────────────
+  // Drag a column by its header onto another column to take its place, or use Move in its menu.
+  const [columnOrder, setColumnOrder] = useState<ColumnKey[]>(loadColumnOrder)
+  const [announcement, setAnnouncement] = useState('')   // read out by screen readers
+  const saveColumnOrder = (order: ColumnKey[]) => {
+    setColumnOrder(order)
+    localStorage.setItem(COLUMN_ORDER_KEY, JSON.stringify(order))
+  }
+  const columnLabel = (key: ColumnKey) => (key === 'completed' ? 'Completed' : taskStatusLabels[key])
+
+  /** Puts `key` where `target` is now (the others shift along). A hidden Completed keeps its place. */
+  const moveColumn = (key: ColumnKey, target: ColumnKey) => {
+    if (key === target) return
+    const order = columnOrder.filter(k => k !== key)
+    const to = columnOrder.indexOf(target)
+    order.splice(to, 0, key)
+    saveColumnOrder(order)
+    setAnnouncement(`${columnLabel(key)} moved to position ${order.indexOf(key) + 1}`)
+  }
+
+  const [draggingColumn, setDraggingColumn] = useState<ColumnKey | null>(null)
+  const [columnOver, setColumnOver] = useState<ColumnKey | null>(null)
+  // Whether the last pointer-down on a column was on its header: only the header starts a drag
+  const grabbedHeader = useRef(false)
+
+  const endColumnDragging = () => {
+    endColumnDrag()
+    setDraggingColumn(null)
+    setColumnOver(null)
+  }
+
+  const columnDragProps = (key: ColumnKey) => ({
+    // Off while a name is being edited on a card: a draggable parent gets in the way of selecting text
+    draggable: renamingId === null && renamingTag === null,
+    onDragStart: (e: React.DragEvent) => {
+      if (e.target !== e.currentTarget) return   // a task card inside is being dragged
+      if (!grabbedHeader.current) { e.preventDefault(); return }
+      startColumnDrag(e, key, e.currentTarget.querySelector('[data-column-header]'), () => setDraggingColumn(key))
+    },
+    onDragEnd: (e: React.DragEvent) => { if (e.target === e.currentTarget) endColumnDragging() },
+  })
+
+  const columnReorderProps = (key: ColumnKey) =>
+    columnDropTarget(
+      key,
+      dragged => {
+        endColumnDragging()   // the column may move to the other stack and remount: its dragend may never arrive
+        moveColumn(dragged as ColumnKey, key)
+      },
+      over => setColumnOver(over ? key : c => (c === key ? null : c)),
+    )
+
+  const isWide = useIsWide()
+
+  // One-time sort of the shown columns by how many tasks they show (as in their headers, so the
+  // search and tag filter count). Stable, so ties keep their order; a hidden Completed keeps its
+  // place. Each click flips the direction for the next one.
+  const [sortDir, setSortDir] = useState<SortDir>(() => (localStorage.getItem(SORT_DIR_KEY) === 'asc' ? 'asc' : 'desc'))
+  const sortByCount = (shown: ColumnKey[], count: (key: ColumnKey) => number) => {
+    const sign = sortDir === 'desc' ? -1 : 1
+    const sorted = [...shown].sort((a, b) => sign * (count(a) - count(b)))
+    let next = 0
+    saveColumnOrder(columnOrder.map(k => (shown.includes(k) ? sorted[next++] : k)))
+    setAnnouncement(`Columns sorted: ${sortDir === 'desc' ? 'most' : 'fewest'} tasks first`)
+    const flipped = sortDir === 'desc' ? 'asc' : 'desc'
+    setSortDir(flipped)
+    localStorage.setItem(SORT_DIR_KEY, flipped)
+  }
+  const sortLabel = `Sort columns by task count, ${sortDir === 'desc' ? 'most' : 'fewest'} first`
+
+  const columnMenu = (key: ColumnKey, shown: ColumnKey[]): ContextMenuEntry[] => {
+    const i = shown.indexOf(key)
+    return [
+      ...(key === 'completed' ? [] : [
+        { label: `New task in “${taskStatusLabels[key]}”`, icon: Plus, onSelect: () => newTask(key) },
+        { separator: true as const },
+      ]),
+      {
+        label: isWide ? 'Move left' : 'Move up',
+        icon: isWide ? ArrowLeft : ArrowUp,
+        disabled: i <= 0,
+        onSelect: () => moveColumn(key, shown[i - 1]),
+      },
+      {
+        label: isWide ? 'Move right' : 'Move down',
+        icon: isWide ? ArrowRight : ArrowDown,
+        disabled: i >= shown.length - 1,
+        onSelect: () => moveColumn(key, shown[i + 1]),
+      },
+    ]
+  }
 
   useEffect(() => {
     let cancelled = false   // ignore a response that arrives after unmount
@@ -399,7 +516,7 @@ function ProjectBoard({ projectId }: { projectId: number }) {
     .filter(t => isExpired(t.expiresAt, now) && matches(t))
     .sort((a, b) => Date.parse(b.expiresAt!) - Date.parse(a.expiresAt!))
 
-  const shownColumns: ColumnKey[] = [...COLUMNS.map(c => c.status), ...(showCompleted ? ['completed' as const] : [])]
+  const shownColumns = columnOrder.filter(k => k !== 'completed' || showCompleted)
   const tasksIn = (key: ColumnKey) =>
     key === 'completed' ? completedTasks : visibleTasks.filter(t => t.status === key)
   const sides = packIntoTwo(shownColumns.map(k => tasksIn(k).length))
@@ -410,24 +527,45 @@ function ProjectBoard({ projectId }: { projectId: number }) {
     const column = COLUMNS.find(c => c.status === key)
     const label = status === null ? 'Completed' : taskStatusLabels[status]
     const tasks = tasksIn(key)
+    // Another column hovering here: it lands before this one when it comes from further along
+    const reorderTarget = columnOver === key && draggingColumn !== null
+    const landsBefore = shownColumns.indexOf(draggingColumn ?? key) > index
     return (
       <ContextMenu
         key={key}
-        items={() => (status === null ? [] : columnMenu(status))}
-        disabled={!data || status === null}
+        items={() => columnMenu(key, shownColumns)}
+        disabled={!data}
         priority={MENU_PRIORITY.column}
-        // Completed takes no drops: a task gets there only by its timeout running out
-        wrapperProps={status === null ? undefined : columnDropProps(status)}
-        className={cn(ORDER[index], 'lg:flex lg:max-h-full lg:min-h-0 lg:flex-col')}
+        wrapperProps={{
+          ...columnDragProps(key),
+          // Completed takes no task drops: a task gets there only by its timeout running out
+          ...mergeDropProps(status === null ? undefined : columnDropProps(status), columnReorderProps(key)),
+        }}
+        className={cn(ORDER[index], 'relative lg:flex lg:max-h-full lg:min-h-0 lg:flex-col')}
       >
+      {/* Where the dragged column will land: in the gap above/below (or left/right of) this one */}
+      {reorderTarget && (
+        <div
+          aria-hidden
+          className={cn(
+            'pointer-events-none absolute inset-x-0 h-1 rounded-full bg-primary lg:inset-x-auto lg:inset-y-0 lg:h-auto lg:w-1',
+            landsBefore
+              ? '-top-2.5 lg:top-0 lg:-left-2.5'
+              : '-bottom-2.5 lg:bottom-0 lg:-right-2.5',
+          )}
+        />
+      )}
       <section
+        onPointerDown={e => { grabbedHeader.current = !!(e.target as Element).closest('[data-column-header]') }}
         className={cn(
-          'flex flex-col gap-3 rounded-xl bg-muted/50 p-3 transition-colors lg:min-h-0',
+          'flex flex-col gap-3 rounded-xl bg-muted/50 p-3 transition-[background-color,opacity,box-shadow] lg:min-h-0',
           status !== null && overColumn === status && 'bg-primary/10 ring-2 ring-primary/50',
+          reorderTarget && 'ring-2 ring-primary/50',
+          draggingColumn === key && 'opacity-50',
           completed && 'border border-dashed',
         )}
       >
-        <div className="flex items-center gap-2 px-1">
+        <div data-column-header className="flex cursor-grab items-center gap-2 px-1 active:cursor-grabbing">
           <Badge variant={column?.variant ?? 'outline'}>
             {column?.done && <CircleCheck />}
             {completed && <CircleCheckBig />}
@@ -576,6 +714,18 @@ function ProjectBoard({ projectId }: { projectId: number }) {
           />
           Show completed
         </label>
+        <TooltipTrigger delay={300}>
+          <Button
+            variant="outline"
+            onPress={() => sortByCount(shownColumns, k => tasksIn(k).length)}
+            isDisabled={!data || searchingAll}
+            aria-label={sortLabel}
+          >
+            {sortDir === 'desc' ? <ArrowDownWideNarrow /> : <ArrowUpNarrowWide />}
+            <span className="max-sm:sr-only">Sort</span>
+          </Button>
+          <Tooltip>{sortLabel}</Tooltip>
+        </TooltipTrigger>
         <Button onPress={() => newTask()} isDisabled={!data}>
           <Plus /> New task
         </Button>
@@ -649,6 +799,7 @@ function ProjectBoard({ projectId }: { projectId: number }) {
         </div>
       )}
 
+      <p aria-live="polite" className="sr-only">{announcement}</p>
       {drag && (
         <TaskDragPreview
           name={drag.task.name}
