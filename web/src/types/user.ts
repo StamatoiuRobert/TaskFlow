@@ -25,7 +25,18 @@ interface UserResponse{
     createdAt: string,
     avatarUrl: string | null,
     /** Done tasks are deleted this many minutes after becoming Done; null: never. */
-    doneTaskTimeoutMinutes: number | null
+    doneTaskTimeoutMinutes: number | null,
+    /** The app theme (src/themes), e.g. "ocean"; null: not chosen yet. */
+    themeId: string | null,
+    /** "light", "dark" or "system"; null: not chosen yet. */
+    themeMode: string | null
+}
+
+/** PUT /user/preferences replaces all of these at once (see savePreferences). */
+interface UpdatePreferencesRequest{
+    doneTaskTimeoutMinutes: number | null,
+    themeId: string | null,
+    themeMode: string | null
 }
 
 export type {
@@ -34,4 +45,5 @@ export type {
     LoginRequest,
     LoginResponse,
     UserResponse,
+    UpdatePreferencesRequest,
 }

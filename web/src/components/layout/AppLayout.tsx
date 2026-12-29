@@ -43,6 +43,8 @@ import { getValidStoredToken } from '@/lib/auth'
 import type { ProjectResponse } from '@/types/project'
 import type { UserResponse } from '@/types/user'
 import { getCurrentUser } from '@/api/userApis'
+import { adoptSavedTheme } from '@/lib/theme'
+import { useThemeSync } from '@/hooks/useTheme'
 import { Skeleton } from '@/components/ui/skeleton'
 import UserAvatar from '@/components/common/UserAvatar'
 
@@ -328,10 +330,15 @@ export default function AppLayout() {
   useEffect(() => {
     let cancelled = false
     getCurrentUser()
-      .then(u => { if (!cancelled) setUser(u) })
+      .then(u => {
+        if (cancelled) return
+        adoptSavedTheme(u)   // signing in on another device brings your theme along
+        setUser(u)
+      })
       .catch(() => {})   // no name then: the footer keeps showing the email
     return () => { cancelled = true }
   }, [])
+  useThemeSync(user, setUser)
 
   const context: AppLayoutContext = {
     reloadProjects: projectsState.reload,

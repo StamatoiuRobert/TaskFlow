@@ -12,7 +12,7 @@ A task manager: projects with a three-column board (To do, In progress, Done), t
 - **Due dates**: cards show how long is left, turning yellow under a day and red under an hour. An hour before the deadline you get a reminder in the app and, if you allow it, a system notification.
 - **Done tasks timeout**: optionally, done tasks move to a hidden **Completed** column after a time you choose; "Show completed" brings it up, and dragging a task out revives it.
 - **Profile page**: change your name, profile picture and password, and set your preferences.
-- **Light and dark themes.**
+- **Themes**: Mint, Ocean, Amber, Christmas, Gold and High contrast, each in a light and a dark version, plus a System mode that follows your device. Pick one from a carousel on the profile page; the colours fade over half a second, and your choice is saved to your account.
 - Works on phones, tablets and desktops.
 
 ## Tech stack
@@ -42,6 +42,7 @@ TaskFlow/
 │       ├── hooks/           Shared state (projects, layout, reminders)
 │       ├── lib/             Helpers (auth, theme, dates, drag and drop)
 │       ├── pages/           Routes: sign in, sign up, home, project board, profile
+│       ├── themes/          Colour themes, one JSON file each
 │       └── types/           TypeScript types matching the API
 └── docs/                    Project description
 ```
@@ -104,6 +105,25 @@ If the frontend runs on another address, add it to `Cors:AllowedOrigins` in `bac
 | `backend/Api` | `dotnet run` | Start the API |
 | `backend/Api` | `dotnet ef migrations add <Name>` | Create a migration after changing the models |
 | `backend/Api` | `dotnet ef database update` | Apply pending migrations |
+
+## Adding a theme
+
+Each theme is a JSON file in `web/src/themes` with a light and a dark palette:
+
+```json
+{
+  "id": "ocean",
+  "name": "Ocean",
+  "description": "Deep sea blues and sea-foam cyan.",
+  "light": { "background": "oklch(0.985 0.01 230)", "foreground": "oklch(0.26 0.06 260)", "...": "..." },
+  "dark":  { "background": "oklch(0.17 0.035 250)", "foreground": "oklch(0.95 0.015 230)", "...": "..." }
+}
+```
+
+1. Copy an existing file, such as `mint.json`, and change the `id` (lowercase letters, digits and dashes), the `name`, the `description` and the colours. Values can be any CSS colour.
+2. Add the file to `THEMES` in `web/src/themes/index.ts`, in the position you want it in the carousel.
+
+Each palette needs every colour key that `mint.json` has. These are the CSS variables in `web/src/index.css`, without the `--`. If a key is missing, `npm run build` stops with a type error. Status, priority and tag colours stay the same in every theme.
 
 ## API overview
 

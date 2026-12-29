@@ -58,9 +58,19 @@ export async function deleteAvatar(): Promise<User.UserResponse>{
 }
 
 /** Replaces all preferences. doneTaskTimeoutMinutes: null = never delete done tasks. */
-export async function updatePreferences(prefs: { doneTaskTimeoutMinutes: number | null }): Promise<User.UserResponse>{
+export async function updatePreferences(prefs: User.UpdatePreferencesRequest): Promise<User.UserResponse>{
     return await sendHTTPRequest<User.UserResponse>("/user/preferences", {
         method: "PUT",
         body: JSON.stringify(prefs)
+    });
+}
+
+/** Changes some preferences and keeps the rest as they are on the user. */
+export async function savePreferences(user: User.UserResponse, changes: Partial<User.UpdatePreferencesRequest>): Promise<User.UserResponse>{
+    return await updatePreferences({
+        doneTaskTimeoutMinutes: user.doneTaskTimeoutMinutes,
+        themeId: user.themeId ?? null,
+        themeMode: user.themeMode ?? null,
+        ...changes
     });
 }

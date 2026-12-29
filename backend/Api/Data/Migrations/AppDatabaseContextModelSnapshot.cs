@@ -284,6 +284,16 @@ partial class AppDatabaseContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("password_hash");
 
+                b.Property<string>("ThemeId")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("theme_id");
+
+                b.Property<string>("ThemeMode")
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasColumnName("theme_mode");
+
                 b.HasKey("Id")
                     .HasName("pk_users");
 

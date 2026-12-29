@@ -42,6 +42,10 @@ public class UserController(AppDatabaseContext db): ControllerBase
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
+        user.ThemeId = req.ThemeId;
+        user.ThemeMode = req.ThemeMode;
+        await db.SaveChangesAsync(ct);
+
         if(user.DoneTaskTimeoutMinutes != req.DoneTaskTimeoutMinutes)
         {
             user.DoneTaskTimeoutMinutes = req.DoneTaskTimeoutMinutes;

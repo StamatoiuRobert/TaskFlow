@@ -6,7 +6,7 @@ public static class UserMappings
 {
     // Entity -> response. Safe to send to the client: no PasswordHash.
     public static UserResponse ToResponse(this User u) =>
-        new(u.Id, u.FullName, u.Email, u.CreatedAt, u.AvatarUrl, u.DoneTaskTimeoutMinutes);
+        new(u.Id, u.FullName, u.Email, u.CreatedAt, u.AvatarUrl, u.DoneTaskTimeoutMinutes, u.ThemeId, u.ThemeMode);
 
     // Create request -> new entity.
     // No Id here: the database generates it, and EF fills user.Id after SaveChangesAsync().

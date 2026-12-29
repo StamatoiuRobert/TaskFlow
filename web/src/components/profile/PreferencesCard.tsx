@@ -1,15 +1,17 @@
-import type React from "react";
 import { useState } from "react";
-import { Bell, Check, Palette, Timer } from "lucide-react";
+import { Bell, Check, Monitor, Moon, Palette, Sun, Timer } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { updatePreferences } from "@/api/userApis";
+import { savePreferences } from "@/api/userApis";
+import ThemeCarousel from "@/components/profile/ThemeCarousel";
+import { useThemeState } from "@/hooks/useTheme";
 import { formatMinutes, MAX_TIMEOUT_MINUTES, MINUTES, type DurationUnit } from "@/lib/duration";
+import { setThemePrefs, type ThemeMode } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { THEMES } from "@/themes";
 import type { UserResponse } from "@/types/user";
 
 // One-click choices; anything else goes through "Custom"
@@ -48,9 +50,9 @@ export default function DoneTasksCard({ user, busy, save, onSaved }: Props) {
     const [unit, setUnit] = useState<DurationUnit>(initial.unit);
 
     const choose = (minutes: number | null) => {
-        if (minutes === current) return;
+        if (!user || minutes === current) return;
         save(
-            async () => onSaved(await updatePreferences({ doneTaskTimeoutMinutes: minutes })),
+            async () => onSaved(await savePreferences(user, { doneTaskTimeoutMinutes: minutes })),
             minutes === null ? "Done tasks stay in Done now" : `Done tasks move to Completed ${formatMinutes(minutes)} after they're done`,
         );
     };
@@ -199,58 +201,6 @@ function ReminderSection() {
     );
 }
 
-// App themes to choose from. Only Mint exists today; the rest are the palettes tried for dark mode,
-// shown as a preview of what's coming. Swatches: background, card, primary, accent.
-const THEMES: { name: string; swatches: [string, string, string, string]; available?: boolean }[] = [
-    { name: "Mint", available: true, swatches: ["oklch(0.16 0.03 165)", "oklch(0.985 0.012 160)", "oklch(0.52 0.12 160)", "oklch(0.7 0.11 200)"] },
-    { name: "Ocean", swatches: ["oklch(0.16 0.03 255)", "oklch(0.21 0.04 255)", "oklch(0.68 0.16 250)", "oklch(0.72 0.14 230)"] },
-    { name: "Burgundy", swatches: ["oklch(0.15 0.03 10)", "oklch(0.2 0.045 12)", "oklch(0.55 0.19 20)", "oklch(0.72 0.14 15)"] },
-    { name: "Hot chocolate", swatches: ["oklch(0.17 0.025 45)", "oklch(0.23 0.035 45)", "oklch(0.78 0.11 0)", "oklch(0.85 0.05 70)"] },
-    { name: "Ember", swatches: ["oklch(0.16 0.02 30)", "oklch(0.21 0.025 30)", "oklch(0.72 0.17 55)", "oklch(0.8 0.16 80)"] },
-];
-
-/** Theme picker: not working yet, so the choices are shown but can't be picked. */
-function ThemeSection() {
-    return (
-        <div className="flex flex-col gap-3">
-            <div className="flex items-center gap-3">
-                <Palette className="size-4 text-muted-foreground" />
-                <span className="text-base font-semibold">Theme</span>
-                <Badge variant="outline" className="ml-auto">In progress</Badge>
-            </div>
-            <p className="text-muted-foreground">
-                Pick the colours TaskFlow uses. More themes are on the way; for now, light and dark mode switch with
-                the sun/moon button.
-            </p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Theme" aria-disabled>
-                {THEMES.map(theme => (
-                    <div
-                        key={theme.name}
-                        role="radio"
-                        aria-checked={!!theme.available}
-                        aria-disabled
-                        title={theme.available ? "Current theme" : "Coming soon"}
-                        className={cn(
-                            "flex cursor-not-allowed flex-col gap-2 rounded-lg border p-2.5",
-                            theme.available ? "border-primary ring-2 ring-primary/30" : "opacity-60",
-                        )}
-                    >
-                        <div className="flex h-8 overflow-hidden rounded-md border">
-                            {theme.swatches.map((c, i) => (
-                                <span key={i} style={{ "--c": c } as React.CSSProperties} className="flex-1 bg-(--c)" />
-                            ))}
-                        </div>
-                        <div className="flex items-center gap-1 text-xs">
-                            <span className="font-medium">{theme.name}</span>
-                            {theme.available && <Check className="ml-auto size-3.5 text-primary" />}
-                        </div>
-                    </div>
-                ))}
-            </div>
-        </div>
-    );
-}
-
 /** Due date reminders preference, as its own card. */
 export function ReminderCard() {
     return (
@@ -262,12 +212,45 @@ export function ReminderCard() {
     );
 }
 
-/** Theme picker (in progress), as its own card. */
+const MODES: { mode: ThemeMode; label: string; icon: typeof Sun }[] = [
+    { mode: "light", label: "Light", icon: Sun },
+    { mode: "dark", label: "Dark", icon: Moon },
+    { mode: "system", label: "System", icon: Monitor },
+];
+
+/** Theme picker: a carousel of the preset themes (src/themes) plus light / dark / system. Applies at once. */
 export function ThemeCard() {
+    const { themeId, mode, resolved } = useThemeState();
+
     return (
         <Card>
-            <CardContent className="text-sm">
-                <ThemeSection />
+            <CardContent className="flex flex-col gap-3 text-sm">
+                <div className="flex items-center gap-3">
+                    <Palette className="size-4 text-muted-foreground" />
+                    <span className="text-base font-semibold">Theme</span>
+                </div>
+                <p className="text-muted-foreground">
+                    The colours of the whole app. Every theme comes in a light and a dark version.
+                </p>
+                <ThemeCarousel
+                    themes={THEMES}
+                    selectedId={themeId}
+                    resolved={resolved}
+                    onSelect={id => setThemePrefs({ themeId: id })}
+                />
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Light or dark">
+                    {MODES.map(m => (
+                        <Button
+                            key={m.mode}
+                            size="sm"
+                            variant={mode === m.mode ? "default" : "outline"}
+                            aria-pressed={mode === m.mode}
+                            onPress={() => setThemePrefs({ mode: m.mode })}
+                        >
+                            <m.icon /> {m.label}
+                        </Button>
+                    ))}
+                </div>
             </CardContent>
         </Card>
     );

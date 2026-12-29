@@ -29,13 +29,19 @@ public record UserResponse(
     string Email,
     DateTimeOffset CreatedAt,
     string? AvatarUrl,
-    int? DoneTaskTimeoutMinutes
+    int? DoneTaskTimeoutMinutes,
+    string? ThemeId,
+    string? ThemeMode
 );
 
 // PUT /api/user/preferences: replaces all preferences.
 // DoneTaskTimeoutMinutes: null = never delete done tasks; otherwise 1 minute .. 1 year.
+// ThemeId: a theme's id, e.g. "ocean" (not checked against a list: custom themes may come later).
+// ThemeMode: "light", "dark" or "system". Null for either theme field: not chosen.
 public record UpdatePreferencesRequest(
-    [Range(1, 525_600)] int? DoneTaskTimeoutMinutes
+    [Range(1, 525_600)] int? DoneTaskTimeoutMinutes,
+    [RegularExpression("^[a-z0-9-]{1,32}$")] string? ThemeId = null,
+    [RegularExpression("^(light|dark|system)$")] string? ThemeMode = null
 );
 
 // POST /api/user/password: the current password must be right before it changes.

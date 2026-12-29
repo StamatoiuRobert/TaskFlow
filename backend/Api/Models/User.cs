@@ -10,6 +10,10 @@ public class User
     public string? AvatarUrl {get; set;}
     // Preference: done tasks are deleted this many minutes after they become Done. Null: never.
     public int? DoneTaskTimeoutMinutes {get; set;}
+    // Preference: the app theme's id (e.g. "mint", "ocean"). Null: the default theme.
+    public string? ThemeId {get; set;}
+    // Preference: "light", "dark" or "system". Null: whatever the browser last used.
+    public string? ThemeMode {get; set;}
     public DateTimeOffset CreatedAt {get; set;} = DateTimeOffset.UtcNow;
 }
 
