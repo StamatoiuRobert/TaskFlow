@@ -275,6 +275,10 @@ partial class AppDatabaseContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("avatar_url");
 
+                b.Property<string>("CustomThemes")
+                    .HasColumnType("text")
+                    .HasColumnName("custom_themes");
+
                 b.Property<int?>("DoneTaskTimeoutMinutes")
                     .HasColumnType("integer")
                     .HasColumnName("done_task_timeout_minutes");
@@ -283,6 +287,16 @@ partial class AppDatabaseContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("text")
                     .HasColumnName("password_hash");
+
+                b.Property<string>("ThemeId")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("theme_id");
+
+                b.Property<string>("ThemeMode")
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasColumnName("theme_mode");
 
                 b.HasKey("Id")
                     .HasName("pk_users");

@@ -52,7 +52,8 @@
 }
 
 /*
- * Colour palette. Format: oklch(lightness chroma hue).
+ * Colour palette: the Mint theme (src/themes/mint.json), used until lib/theme.ts applies the chosen theme.
+ * Edit themes in src/themes; these values are only the fallback. Format: oklch(lightness chroma hue).
  *   lightness 0–1 (dark → light), chroma 0–~0.3 (grey → vivid), hue in degrees:
  *   ~25 red · ~55 orange · ~80 amber · ~160 green · ~200 cyan · ~255 navy (bleu-marin)
  * Every text/background pair below passes WCAG AA contrast (4.5:1).
@@ -97,7 +98,6 @@
   --field: oklch(95.75% 0.03201 158.516);
 }
 
-/* DARK: reds, oranges and ambers on a warm near-black */
 /* Dark: the light theme turned around. Same hues (green, cyan, teal, navy), lightness flipped:
    deep green surfaces, mint-white text, brighter green/cyan accents. */
 .dark {
@@ -136,6 +136,58 @@
   --link: oklch(0.78 0.11 205);           /* teal-cyan */
   --link-focused: oklch(0.86 0.1 215);    /* lighter cyan-blue */
   --field: oklch(0.23 0.035 160);
+}
+
+/*
+ * Theme fade. lib/theme.ts sets the colour variables inline on <html> (from src/themes/*.json) and adds
+ * .theme-fade for 0.5 s. Registering the variables as colours lets the browser blend them, so everything
+ * built on them fades linearly at once, without touching other transitions (carousel slide, icon spin).
+ */
+@property --background { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --foreground { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --card { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --card-foreground { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --popover { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --popover-foreground { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --primary { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --primary-foreground { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --secondary { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --secondary-foreground { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --muted { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --muted-foreground { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --accent { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --accent-foreground { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --destructive { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --border { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --input { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --ring { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --chart-1 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --chart-2 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --chart-3 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --chart-4 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --chart-5 { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --sidebar { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --sidebar-foreground { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --sidebar-primary { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --sidebar-primary-foreground { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --sidebar-accent { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --sidebar-accent-foreground { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --sidebar-border { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --sidebar-ring { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --link { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --link-focused { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --field { syntax: "<color>"; inherits: true; initial-value: transparent; }
+
+html.theme-fade {
+  transition-property: --background, --foreground, --card, --card-foreground, --popover, --popover-foreground, --primary, --primary-foreground, --secondary, --secondary-foreground, --muted, --muted-foreground, --accent, --accent-foreground, --destructive, --border, --input, --ring, --chart-1, --chart-2, --chart-3, --chart-4, --chart-5, --sidebar, --sidebar-foreground, --sidebar-primary, --sidebar-primary-foreground, --sidebar-accent, --sidebar-accent-foreground, --sidebar-border, --sidebar-ring, --link, --link-focused, --field;
+  transition-duration: 500ms;   /* keep in sync with FADE_MS in lib/theme.ts */
+  transition-timing-function: linear;
+}
+
+/* High contrast: a thick, unmistakable focus outline everywhere */
+html[data-theme="high-contrast"] :focus-visible {
+  outline: 3px solid var(--ring) !important;
+  outline-offset: 2px;
 }
 
 @layer base {

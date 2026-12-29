@@ -5,17 +5,24 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TaskFlow</title>
-    <!-- Sets the theme before anything is drawn (no flash of the wrong colours).
-         Same logic as src/lib/theme.ts: ?theme= in the URL wins, then the remembered choice. -->
+    <!-- Paints the remembered theme before anything is drawn (no flash of the wrong colours).
+         Same logic as src/lib/theme.ts: ?theme= in the URL wins for light/dark, then the cached choice
+         (localStorage "themePrefs", which holds the theme's colours too). Nothing cached: Mint, light. -->
     <script>
       (function () {
+        var root = document.documentElement;
+        var prefs = null;
+        try { prefs = JSON.parse(localStorage.getItem("themePrefs")); } catch (e) {}
+        var mode = (prefs && prefs.mode) || localStorage.getItem("theme");   // "theme": before themes
         var fromUrl = new URLSearchParams(location.search).get("theme");
-        var stored = localStorage.getItem("theme");
-        var theme = fromUrl === "dark" || fromUrl === "light" ? fromUrl : stored;
-        if (theme === "dark" || theme === "light") {
-          document.documentElement.classList.toggle("dark", theme === "dark");
-          document.documentElement.classList.toggle("light", theme === "light");
-        }
+        if (fromUrl === "dark" || fromUrl === "light") mode = fromUrl;
+        if (mode === "system") mode = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        if (mode !== "dark" && mode !== "light") return;
+        root.classList.toggle("dark", mode === "dark");
+        root.classList.toggle("light", mode === "light");
+        if (prefs && prefs.themeId) root.dataset.theme = prefs.themeId;
+        var colours = prefs && prefs[mode];
+        if (colours) for (var key in colours) root.style.setProperty("--" + key, colours[key]);
       })();
     </script>
   </head>

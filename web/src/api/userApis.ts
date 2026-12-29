@@ -1,5 +1,6 @@
 import * as User from "@/types/user";
 import {sendHTTPRequest} from "./client";
+import type { ThemeFile } from "@/themes";
 
 export async function registerUser(req: User.CreateUserRequest): Promise<User.UserResponse>{
     const result = await sendHTTPRequest<User.UserResponse>("/auth/register", {
@@ -58,9 +59,32 @@ export async function deleteAvatar(): Promise<User.UserResponse>{
 }
 
 /** Replaces all preferences. doneTaskTimeoutMinutes: null = never delete done tasks. */
-export async function updatePreferences(prefs: { doneTaskTimeoutMinutes: number | null }): Promise<User.UserResponse>{
+export async function updatePreferences(prefs: User.UpdatePreferencesRequest): Promise<User.UserResponse>{
     return await sendHTTPRequest<User.UserResponse>("/user/preferences", {
         method: "PUT",
         body: JSON.stringify(prefs)
+    });
+}
+
+/** Changes some preferences and keeps the rest as they are on the user. */
+export async function savePreferences(user: User.UserResponse, changes: Partial<User.UpdatePreferencesRequest>): Promise<User.UserResponse>{
+    return await updatePreferences({
+        doneTaskTimeoutMinutes: user.doneTaskTimeoutMinutes,
+        themeId: user.themeId ?? null,
+        themeMode: user.themeMode ?? null,
+        ...changes
+    });
+}
+
+/** Imported themes saved on the account, unchecked (see parseThemeList in lib/theme.ts). */
+export async function getCustomThemes(): Promise<unknown>{
+    return await sendHTTPRequest<unknown>("/user/themes");
+}
+
+/** Replaces the imported themes saved on the account. */
+export async function saveCustomThemes(themes: ThemeFile[]): Promise<void>{
+    return await sendHTTPRequest<void>("/user/themes", {
+        method: "PUT",
+        body: JSON.stringify(themes)
     });
 }

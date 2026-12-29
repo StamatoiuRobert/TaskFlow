@@ -8,6 +8,8 @@ using Api.DTOs.Mappings;
 using Api.Services;
 using Api.Models;
 using System.IO.Compression;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Api.Controllers;
 
@@ -42,6 +44,10 @@ public class UserController(AppDatabaseContext db): ControllerBase
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
+        user.ThemeId = req.ThemeId;
+        user.ThemeMode = req.ThemeMode;
+        await db.SaveChangesAsync(ct);
+
         if(user.DoneTaskTimeoutMinutes != req.DoneTaskTimeoutMinutes)
         {
             user.DoneTaskTimeoutMinutes = req.DoneTaskTimeoutMinutes;
@@ -58,6 +64,64 @@ public class UserController(AppDatabaseContext db): ControllerBase
 
         await transaction.CommitAsync(ct);
         return user.ToResponse();
+    }
+
+    // Imported themes: a JSON array of theme files (web/src/themes format). The client checks the colours;
+    // the server only checks the shape it relies on (ids) and keeps the size in bounds.
+    private const int MaxCustomThemes = 20;
+    private const int MaxCustomThemesChars = 200_000;
+    private static readonly Regex ThemeIdPattern = new("^[a-z0-9-]{1,32}$");
+
+    [HttpGet("themes")]
+    public async Task<ActionResult> GetCustomThemes(CancellationToken ct)
+    {
+        var json = await db.Users
+                        .Where(u => u.Id == CurrentUserId)
+                        .Select(u => u.CustomThemes)
+                        .FirstOrDefaultAsync(ct);
+        return Content(json ?? "[]", "application/json");
+    }
+
+    [HttpPut("themes")]
+    public async Task<ActionResult> SaveCustomThemes([FromBody] JsonElement themes, CancellationToken ct)
+    {
+        var error = CheckCustomThemes(themes);
+        if(error is not null)
+        {
+            ModelState.AddModelError("Themes", error);
+            return ValidationProblem(ModelState);
+        }
+
+        var user = await db.Users
+                        .AsTracking()
+                        .FirstOrDefaultAsync(u => u.Id == CurrentUserId, ct);
+        if(user is null)
+            return NotFound();
+        user.CustomThemes = themes.GetArrayLength() == 0 ? null : themes.GetRawText();
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    private static string? CheckCustomThemes(JsonElement themes)
+    {
+        if(themes.ValueKind != JsonValueKind.Array)
+            return "Must be a list of themes";
+        if(themes.GetArrayLength() > MaxCustomThemes)
+            return $"At most {MaxCustomThemes} imported themes";
+        if(themes.GetRawText().Length > MaxCustomThemesChars)
+            return "The themes are too big";
+
+        var ids = new HashSet<string>();
+        foreach(var theme in themes.EnumerateArray())
+        {
+            if(theme.ValueKind != JsonValueKind.Object ||
+               !theme.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String ||
+               !ThemeIdPattern.IsMatch(id.GetString()!))
+                return "Every theme needs an id of 1-32 lowercase letters, digits or dashes";
+            if(!ids.Add(id.GetString()!))
+                return $"Two themes share the id \"{id.GetString()}\"";
+        }
+        return null;
     }
 
     [HttpPost("password")]
