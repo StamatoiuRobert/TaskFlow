@@ -1,5 +1,7 @@
 import type React from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { AlarmClock, CalendarClock, Pencil, Trash2 } from "lucide-react";
+import { dueDeadline, dueLevel, formatDueIn } from "@/lib/due";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 import {
@@ -39,13 +41,16 @@ type TaskCardProps = React.ComponentProps<typeof Card> & {
     dragProps?: Pick<React.HTMLAttributes<HTMLElement>, "onDragStart" | "onDragEnd">,
     /** Hidden while it is being dragged (the small preview stands in for it). */
     dragging?: boolean,
+    /** Current time (ms), for the due date marker. */
+    now?: number,
 }
 
 export default function Task({
     task, onEdit, onDelete, menu, tagMenu, renaming, onRename, onRenameCancel,
-    renamingTagId, onTagRename, onTagRenameCancel, dragProps, dragging, ...cardProps
+    renamingTagId, onTagRename, onTagRenameCancel, dragProps, dragging, now, ...cardProps
 }: TaskCardProps) {
     const draggable = !!dragProps && !renaming && renamingTagId == null;
+    const dueAt = now !== undefined ? dueLevel(task, now) : null;
     return (
         <ContextMenu
             items={menu ?? []}
@@ -97,6 +102,24 @@ export default function Task({
                     <CardDescription className="whitespace-pre-line">
                         {task.description}
                     </CardDescription>
+                </CardContent>
+            )}
+
+            {dueAt && task.dueDate && now !== undefined && (
+                <CardContent className="-mt-2">
+                    {/* Deadline marker: neutral, yellow under a day, red under an hour */}
+                    <span
+                        className={cn(
+                            "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium",
+                            dueAt === "normal" && "border-border text-muted-foreground",
+                            dueAt === "soon" && "border-amber-500/40 bg-amber-400/15 text-amber-700 dark:text-amber-300",
+                            dueAt === "urgent" && "border-red-500/50 bg-red-500/15 text-red-700 dark:text-red-300",
+                        )}
+                        title={`Due by the end of ${new Date(dueDeadline(task.dueDate) - 1).toLocaleDateString(undefined, { dateStyle: "full" })}`}
+                    >
+                        {dueAt === "urgent" ? <AlarmClock className="size-3.5 animate-pulse" /> : <CalendarClock className="size-3.5" />}
+                        Due in {formatDueIn(task.dueDate, now)}
+                    </span>
                 </CardContent>
             )}
 

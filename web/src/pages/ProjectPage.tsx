@@ -102,6 +102,13 @@ function ProjectBoard({ projectId }: { projectId: number }) {
   const [deleting, setDeleting] = useState<TaskResponse | null>(null)
   const { reloadProjects, projectsVersion } = useAppLayout()
 
+  // Ticks every 30 s, so the due date markers stay current
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 30_000)
+    return () => window.clearInterval(id)
+  }, [])
+
   const newTask = (status?: TaskStatus) => setDialog({ mode: 'create', projectId, status })
 
   // Put the saved task into the board without a refetch: an edit replaces it (and moves it
@@ -441,6 +448,7 @@ function ProjectBoard({ projectId }: { projectId: number }) {
                     onRenameCancel={() => setRenamingId(null)}
                     dragProps={cardDragProps(t)}
                     dragging={drag?.task.id === t.id}
+                    now={now}
                     size="sm"
                     className="shadow-sm"
                   />
