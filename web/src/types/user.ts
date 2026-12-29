@@ -6,7 +6,6 @@ interface CreateUserRequest{
 
 interface UpdateUserRequest{
     fullName?: string | null,
-    password?: string | null,
     email?: string | null
 }
 
@@ -23,7 +22,8 @@ interface UserResponse{
     id: number,
     fullName: string,
     email: string,
-    createdAt: string
+    createdAt: string,
+    avatarUrl: string | null
 }
 
 export type {

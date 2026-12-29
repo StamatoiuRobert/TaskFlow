@@ -264,6 +264,10 @@ partial class AppDatabaseContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(100)")
                     .HasColumnName("full_name");
 
+                b.Property<string>("AvatarUrl")
+                    .HasColumnType("text")
+                    .HasColumnName("avatar_url");
+
                 b.Property<string>("PasswordHash")
                     .IsRequired()
                     .HasColumnType("text")

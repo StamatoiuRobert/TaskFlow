@@ -30,6 +30,56 @@ public class UserController(AppDatabaseContext db): ControllerBase
         return user.ToResponse();
     }
 
+    [HttpPost("password")]
+    public async Task<ActionResult> ChangePassword(ChangePasswordRequest req, CancellationToken ct)
+    {
+        var user = await db.Users
+                        .AsTracking()
+                        .FirstOrDefaultAsync(u => u.Id == CurrentUserId, ct);
+        if(user is null)
+            return NotFound();
+        if(!BCrypt.Net.BCrypt.Verify(req.CurrentPassword, user.PasswordHash))
+        {
+            ModelState.AddModelError(nameof(req.CurrentPassword), "Current password is incorrect");
+            return ValidationProblem(ModelState);
+        }
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.NewPassword);
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    // Only small images as data URLs; the client crops and shrinks the picture before sending it
+    private static readonly string[] AvatarPrefixes =
+        ["data:image/jpeg;base64,", "data:image/png;base64,", "data:image/webp;base64,"];
+
+    [HttpPut("avatar")]
+    public async Task<ActionResult<UserResponse>> UpdateAvatar(UpdateAvatarRequest req, CancellationToken ct)
+    {
+        var prefix = AvatarPrefixes.FirstOrDefault(p => req.DataUrl.StartsWith(p, StringComparison.Ordinal));
+        if(prefix is null || !Convert.TryFromBase64String(req.DataUrl[prefix.Length..], new byte[req.DataUrl.Length], out _))
+        {
+            ModelState.AddModelError(nameof(req.DataUrl), "Must be a JPEG, PNG or WebP image");
+            return ValidationProblem(ModelState);
+        }
+        return await SetAvatar(req.DataUrl, ct);
+    }
+
+    [HttpDelete("avatar")]
+    public async Task<ActionResult<UserResponse>> DeleteAvatar(CancellationToken ct) =>
+        await SetAvatar(null, ct);
+
+    private async Task<ActionResult<UserResponse>> SetAvatar(string? dataUrl, CancellationToken ct)
+    {
+        var user = await db.Users
+                        .AsTracking()
+                        .FirstOrDefaultAsync(u => u.Id == CurrentUserId, ct);
+        if(user is null)
+            return NotFound();
+        user.AvatarUrl = dataUrl;
+        await db.SaveChangesAsync(ct);
+        return user.ToResponse();
+    }
+
     [HttpDelete]
     public async Task<ActionResult> DeleteUserAccount(CancellationToken ct)
     {

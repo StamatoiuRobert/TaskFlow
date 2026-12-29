@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router'
 import AppLayout from '@/components/layout/AppLayout'
 import HomePage from '@/pages/HomePage'
 import ProjectPage from '@/pages/ProjectPage'
+import ProfilePage from '@/pages/ProfilePage'
 import NotFoundPage from '@/pages/NotFoundPage'
 import SignInPage from '@/pages/SignInPage'
 import SignUpPage from '@/pages/SignUpPage'
@@ -23,6 +24,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <HomePage /> },
       { path: 'projects/:projectId', element: <ProjectPage /> },
+      { path: 'profile', element: <ProfilePage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

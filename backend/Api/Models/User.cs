@@ -6,6 +6,8 @@ public class User
     public string FullName {get; set;} = string.Empty;
     public string Email {get; set;} = string.Empty;
     public string PasswordHash {get; set;} = string.Empty;
+    // Profile picture as a data URL (data:image/jpeg;base64,...), resized by the client. Null: initials avatar.
+    public string? AvatarUrl {get; set;}
     public DateTimeOffset CreatedAt {get; set;} = DateTimeOffset.UtcNow;
 }
 

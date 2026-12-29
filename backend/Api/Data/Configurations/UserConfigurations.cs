@@ -17,5 +17,6 @@ public class UserConfigs: IEntityTypeConfiguration<User>
         e.Property(u => u.CreatedAt).HasDefaultValueSql("now()");
 
         e.Property(u => u.PasswordHash).IsRequired();
+        e.Property(u => u.AvatarUrl).HasColumnType("text");
     }
 }

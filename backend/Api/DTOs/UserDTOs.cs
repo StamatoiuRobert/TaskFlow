@@ -11,7 +11,6 @@ public record CreateUserRequest(
 
 public record UpdateUserRequest(
     [MaxLength(100)] string? FullName = null,
-    [MinLength(7)] string? Password = null,
     [EmailAddress, MaxLength(64)] string? Email = null
 );
 
@@ -28,5 +27,17 @@ public record UserResponse(
     int Id,
     string FullName,
     string Email,
-    DateTimeOffset CreatedAt
+    DateTimeOffset CreatedAt,
+    string? AvatarUrl
+);
+
+// POST /api/user/password: the current password must be right before it changes.
+public record ChangePasswordRequest(
+    [Required] string CurrentPassword,
+    [Required, MinLength(7)] string NewPassword
+);
+
+// PUT /api/user/avatar: a small image as a data URL (the client resizes it first).
+public record UpdateAvatarRequest(
+    [Required, MaxLength(700_000)] string DataUrl
 );

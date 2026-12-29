@@ -1,4 +1,5 @@
 import { useOutletContext } from "react-router";
+import type { UserResponse } from "@/types/user";
 
 /** What AppLayout shares with the pages it renders through <Outlet context>. */
 export type AppLayoutContext = {
@@ -6,6 +7,10 @@ export type AppLayoutContext = {
     reloadProjects: () => void;
     /** Goes up whenever a project is edited, so a page showing it can fetch it again. */
     projectsVersion: number;
+    /** The signed-in user (null while loading). The sidebar footer shows it. */
+    user: UserResponse | null;
+    /** Replace it after a change (name, picture), so the footer updates too. */
+    setUser: (user: UserResponse) => void;
 };
 
 export function useAppLayout() {
