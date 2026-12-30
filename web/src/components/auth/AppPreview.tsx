@@ -27,7 +27,7 @@ import {
     SidebarProvider,
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { LogoMark } from "@/components/brand/Logo";
+import { Logo } from "@/components/brand/Logo";
 
 /**
  * A static, fake view of the app, shown blurred behind the sign-in / sign-up card.
@@ -114,7 +114,7 @@ export default function AppPreview() {
             <Sidebar collapsible="none" className="hidden border-r md:flex">
                 <SidebarHeader>
                     <div className="flex items-center gap-2 px-2 py-1.5">
-                        <LogoMark className="size-8" />
+                        <Logo className="h-9 w-auto" />
                     </div>
                 </SidebarHeader>
 

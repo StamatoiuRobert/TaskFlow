@@ -37,7 +37,7 @@ import InlineRename from '@/components/common/InlineRename'
 import EditProjectDialog from '@/components/projects/EditProjectDialog'
 import ConfirmDialog from '@/components/common/ConfirmDialog'
 import ThemeToggle from '@/components/common/ThemeToggle'
-import { LogoMark } from '@/components/brand/Logo'
+import { Logo, LogoMark } from '@/components/brand/Logo'
 import DueReminderToasts from '@/components/common/DueReminderToasts'
 import { useDueReminders } from '@/hooks/useDueReminders'
 import { getValidStoredToken } from '@/lib/auth'
@@ -377,10 +377,12 @@ export default function AppLayout() {
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton href="/" size="lg" tooltip="TaskFlow">
-                  {/* The plane T only, open or collapsed. In a span: the button sizes its direct
-                      svg children down to icon size */}
-                  <span className="flex h-8 shrink-0 items-center">
-                    <LogoMark className="size-8" />
+                  {/* The full logo, nearly as wide as the sidebar (h-9 ≈ 200px of its 224px); only
+                      the plane T while it's collapsed to icons. The sizes need ! because the button
+                      shrinks every svg inside it to icon size ([&_svg]:size-4) */}
+                  <span className="flex h-9 shrink-0 items-center group-data-[collapsible=icon]:h-8">
+                    <Logo className="h-9! w-auto! group-data-[collapsible=icon]:hidden" />
+                    <LogoMark className="hidden size-8! group-data-[collapsible=icon]:block" />
                   </span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
