@@ -12,7 +12,9 @@
 # (call login, click "Authorize", paste the token).
 
 @baseUrl = http://localhost:5017
-@email = api-test-user@example.com
+# Registering checks that the email's domain receives mail (example.com doesn't), so use a real
+# mail domain: mailinator.com is a public throwaway inbox service, and the API never sends email
+@email = taskflow-api-test@mailinator.com
 @password = TestPassword123
 
 ###############################################################################
@@ -48,6 +50,16 @@ Content-Type: application/json
   "fullName": "",
   "email": "not-an-email",
   "password": "short"
+}
+
+### Register with a typo in the domain: 400, error for Email "gmail.con doesn't receive email. Check for typos."
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Typo",
+  "email": "someone@gmail.con",
+  "password": "{{password}}"
 }
 
 ### Login with wrong password: 401 "Invalid email or password"
