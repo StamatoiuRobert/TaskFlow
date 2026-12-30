@@ -37,7 +37,7 @@ import InlineRename from '@/components/common/InlineRename'
 import EditProjectDialog from '@/components/projects/EditProjectDialog'
 import ConfirmDialog from '@/components/common/ConfirmDialog'
 import ThemeToggle from '@/components/common/ThemeToggle'
-import { LogoTile } from '@/components/brand/Logo'
+import { Logo, LogoMark } from '@/components/brand/Logo'
 import DueReminderToasts from '@/components/common/DueReminderToasts'
 import { useDueReminders } from '@/hooks/useDueReminders'
 import { getValidStoredToken } from '@/lib/auth'
@@ -377,8 +377,12 @@ export default function AppLayout() {
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton href="/" size="lg" tooltip="TaskFlow">
-                  <LogoTile className="size-8" />
-                  <span className="font-semibold">TaskFlow</span>
+                  {/* In a span: the button sizes its direct svg children down to icon size.
+                      The full logo, or only the plane while the sidebar is collapsed to icons */}
+                  <span className="flex h-8 shrink-0 items-center">
+                    <Logo className="h-7 w-auto group-data-[collapsible=icon]:hidden" />
+                    <LogoMark className="hidden size-8 group-data-[collapsible=icon]:block" />
+                  </span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>

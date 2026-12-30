@@ -15,7 +15,7 @@ import { LogIn } from "lucide-react";
 import PasswordField from "@/components/forms/PasswordField";
 import FormField from "@/components/forms/FormField";
 import ThemeToggle from "@/components/common/ThemeToggle";
-import { Wordmark } from "@/components/brand/Logo";
+import { Logo } from "@/components/brand/Logo";
 
 type FieldName = "email" | "password";
 type FieldErrors = Partial<Record<FieldName, string>>;
@@ -68,7 +68,7 @@ export default function SignInPage(){
     return (
         <Card className="w-full shadow-xl bg-background">
             <CardHeader className="items-center text-center">
-                <Wordmark className="mx-auto mb-2 h-9 w-auto" />
+                <Logo className="mx-auto mb-2 h-9 w-auto" />
                 <CardTitle className="text-2xl">Welcome back</CardTitle>
                 <CardDescription>Sign in to pick up where you left off</CardDescription>
             </CardHeader>

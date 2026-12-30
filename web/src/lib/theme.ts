@@ -134,7 +134,7 @@ function paint(theme: ThemeFile, resolved: Mode) {
     for (const [key, value] of Object.entries(theme[resolved])) {
         root.style.setProperty(`--${key}`, value);
     }
-    paintFavicon(theme[resolved].primary, theme[resolved]["primary-foreground"]);
+    paintFavicon(theme[resolved].primary);
 }
 
 function commit(
