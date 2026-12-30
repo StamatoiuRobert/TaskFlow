@@ -9,6 +9,7 @@ import { SidebarTrigger } from '@/components/ui/sidebar'
 import UserAvatar from '@/components/common/UserAvatar'
 import InlineRename from '@/components/common/InlineRename'
 import ChangePasswordDialog from '@/components/profile/ChangePasswordDialog'
+import ChangeEmailDialog from '@/components/profile/ChangeEmailDialog'
 import DoneTasksCard, { ReminderCard } from '@/components/profile/PreferencesCard'
 import ThemeCard from '@/components/profile/ThemeCard'
 import Masonry from '@/components/common/Masonry'
@@ -26,6 +27,7 @@ export default function ProfilePage() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [changingPassword, setChangingPassword] = useState(false)
+  const [changingEmail, setChangingEmail] = useState(false)
 
   // Same pattern for every change: one at a time, errors and confirmations in the banner
   const save = async (action: () => Promise<void>, done?: string) => {
@@ -176,6 +178,16 @@ export default function ProfilePage() {
               <Mail className="size-4 text-muted-foreground" />
               <span className="text-muted-foreground">Email</span>
               <span className="ml-auto truncate font-medium">{user?.email ?? '…'}</span>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="-my-1 shrink-0"
+                onPress={() => setChangingEmail(true)}
+                isDisabled={!user || busy}
+                aria-label="Change email"
+              >
+                <Pencil />
+              </Button>
             </div>
             <div className="flex items-center gap-3">
               <CalendarDays className="size-4 text-muted-foreground" />
@@ -217,6 +229,18 @@ export default function ProfilePage() {
           setChangingPassword(false)
           setError(null)
           setNotice('Password changed')
+        }}
+      />
+
+      <ChangeEmailDialog
+        isOpen={changingEmail}
+        currentEmail={user?.email ?? ''}
+        onClose={() => setChangingEmail(false)}
+        onChanged={updated => {
+          setUser(updated)
+          setChangingEmail(false)
+          setError(null)
+          setNotice(`Email changed to ${updated.email}. Sign in with it from now on.`)
         }}
       />
     </div>

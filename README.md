@@ -12,7 +12,7 @@ A task manager: projects with a three-column board (To do, In progress, Done), t
 - **Due dates**: cards show how long is left, turning yellow under a day and red under an hour. An hour before the deadline you get a reminder in the app and, if you allow it, a system notification.
 - **Done tasks timeout**: optionally, done tasks move to a hidden **Completed** column after a time you choose; "Show completed" brings it up, and dragging a task out revives it.
 - **Friends and chat**: send a friend request by email; once accepted, chat one to one. The sidebar lists your friends with their picture, the last message and an unread count, and messages, "Seen" and "typing…" show up live.
-- **Profile page**: change your name, profile picture and password, and set your preferences.
+- **Profile page**: change your name, profile picture, email and password, and set your preferences.
 - **Themes**: Mint, Ocean, Amber, Christmas, Gold and High contrast, each in a light and a dark version, plus a System mode that follows your device. Pick one from a carousel on the profile page; the colours fade over half a second, and your choice is saved to your account. You can also import theme files from other people, and export any theme to share it or as a starting point for your own.
 - Works on phones, tablets and desktops.
 
@@ -199,7 +199,7 @@ All endpoints are under `/api` and, apart from sign-up and sign-in, need a `Auth
 
 | Area | Endpoints |
 |---|---|
-| Auth | `POST /auth/register`, `POST /auth/login` |
+| Auth | `POST /auth/register` (rejects emails whose domain doesn't receive mail, such as `gmail.con`, by asking DNS for its mail servers), `POST /auth/login` |
 | User | `GET`, `PATCH`, `DELETE /user`; `POST /user/password`; `PUT`, `DELETE /user/avatar`; `PUT /user/preferences`; `GET`, `PUT /user/themes` (imported themes) |
 | Projects | `GET`, `POST /projects`; `GET`, `PUT`, `DELETE /projects/{id}`; `GET /projects/{id}/tasks` (`?includeCompleted=true` for timed-out tasks too) |
 | Tasks | `GET /tasks?q=…&projectId=…` (search); `POST /tasks`; `GET`, `PUT`, `DELETE /tasks/{id}`; `PATCH /tasks/{id}/status`; `PATCH /tasks/{id}/project`; `GET /tasks/{id}/tags`; `POST`, `DELETE /tasks/{id}/tags/{tagId}`; `GET`, `POST /tasks/{id}/comments` |
