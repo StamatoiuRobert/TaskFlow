@@ -122,6 +122,41 @@ Open `http://localhost:8080` and create an account. To use another port, set `WE
 - After pulling changes, run `docker compose up --build` again to rebuild the images. New migrations are applied on the way up.
 - For day-to-day coding, `npm run dev` and `dotnet run` (above) are quicker, because they reload as you edit.
 
+## Deploying for free
+
+Three free services, one per part: [Neon](https://neon.tech) for the database, [Render](https://render.com) for the API (from `backend/Api/Dockerfile`), and [Vercel](https://vercel.com) for the frontend. Vercel can't run the API itself: it has no .NET runtime and doesn't keep the chat's WebSocket open.
+
+1. **Database (Neon).** Create a project, then copy the connection string in its .NET format:
+   `Host=…;Database=…;Username=…;Password=…;SSL Mode=Require`.
+2. **Tables.** From your machine, apply the migrations to that database:
+   ```bash
+   cd backend/Api
+   dotnet ef database update --connection "<the Neon connection string>"
+   ```
+   Run this again whenever a new migration is added.
+3. **API (Render).** New → Web Service → your GitHub repo, with:
+   - Language: Docker. Dockerfile path: `backend/Api/Dockerfile`. Docker build context: `backend`.
+   - Instance type: Free.
+   - Environment variables:
+     - `ConnectionStrings__Default`: the Neon connection string
+     - `Jwt__Key`: a long random string (for example `node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"`)
+     - `PORT`: `8080` (the port the API listens on in its container)
+     - `Cors__AllowedOrigins__0`: your Vercel address, once you have it (step 5)
+
+   Your API is then at `https://<name>.onrender.com`.
+4. **Frontend (Vercel).** Add New → Project → your GitHub repo, with:
+   - Root directory: `web`. Framework preset: Vite.
+   - Environment variable `VITE_API_URL`: `https://<name>.onrender.com/api`
+5. **Connect them.** Copy the address Vercel gives you (`https://<project>.vercel.app`) into `Cors__AllowedOrigins__0` on Render, and save; Render restarts the API.
+
+Every push to `main` then deploys both again. `web/vercel.json` sends every path to `index.html`, so reloading a page like `/projects/3` works.
+
+Limits of the free tiers:
+- Render's free API goes to sleep after about 15 minutes without requests, and the first request after that takes up to a minute while it wakes up. Chat connections drop while it sleeps and reconnect afterwards.
+- Neon's free database is small (a fraction of a GB), which is plenty for this app.
+- `VITE_API_URL` is built into the frontend, so after changing it, redeploy on Vercel.
+- Vercel's preview deployments (one per branch) get their own addresses, which the API's CORS setting doesn't allow; use the production address.
+
 ## Scripts
 
 | Where | Command | What it does |
