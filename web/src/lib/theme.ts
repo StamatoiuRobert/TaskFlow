@@ -1,5 +1,6 @@
 import type { router as appRouter } from "@/routes";
 import { DEFAULT_THEME, DEFAULT_THEME_ID, parseThemeFile, THEMES, type ThemeFile } from "@/themes";
+import { paintFavicon } from "@/lib/favicon";
 
 /**
  * The app's colours: a theme (a built-in one from src/themes/*.json, or one the user imported) in light
@@ -131,6 +132,7 @@ function paint(theme: ThemeFile, resolved: Mode) {
     for (const [key, value] of Object.entries(theme[resolved])) {
         root.style.setProperty(`--${key}`, value);
     }
+    paintFavicon(theme[resolved].primary, theme[resolved]["primary-foreground"]);
 }
 
 function commit(

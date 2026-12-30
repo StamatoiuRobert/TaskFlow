@@ -2,7 +2,7 @@ import type React from 'react'
 import { useEffect, useState } from 'react'
 import { Outlet, useHref, useMatch, useNavigate } from 'react-router'
 import { Link as AriaLink, RouterProvider as AriaRouterProvider } from 'react-aria-components'
-import { FolderOpen, ListTodo, LogOut, Pencil, Plus, RotateCw, TextCursorInput, Trash2 } from 'lucide-react'
+import { FolderOpen, LogOut, Pencil, Plus, RotateCw, TextCursorInput, Trash2 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -37,6 +37,7 @@ import InlineRename from '@/components/common/InlineRename'
 import EditProjectDialog from '@/components/projects/EditProjectDialog'
 import ConfirmDialog from '@/components/common/ConfirmDialog'
 import ThemeToggle from '@/components/common/ThemeToggle'
+import { LogoTile } from '@/components/brand/Logo'
 import DueReminderToasts from '@/components/common/DueReminderToasts'
 import { useDueReminders } from '@/hooks/useDueReminders'
 import { getValidStoredToken } from '@/lib/auth'
@@ -376,9 +377,7 @@ export default function AppLayout() {
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton href="/" size="lg" tooltip="TaskFlow">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                    <ListTodo className="size-4" />
-                  </span>
+                  <LogoTile className="size-8" />
                   <span className="font-semibold">TaskFlow</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>

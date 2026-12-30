@@ -27,6 +27,7 @@ import {
     SidebarProvider,
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LogoTile } from "@/components/brand/Logo";
 
 /**
  * A static, fake view of the app, shown blurred behind the sign-in / sign-up card.
@@ -113,9 +114,7 @@ export default function AppPreview() {
             <Sidebar collapsible="none" className="hidden border-r md:flex">
                 <SidebarHeader>
                     <div className="flex items-center gap-2 px-2 py-1.5">
-                        <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                            <ListTodo className="size-4" />
-                        </span>
+                        <LogoTile className="size-8" />
                         <span className="font-semibold">TaskFlow</span>
                     </div>
                 </SidebarHeader>

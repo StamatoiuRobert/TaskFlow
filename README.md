@@ -1,4 +1,9 @@
-# TaskFlow
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="web/public/brand/taskflow-logo-dark.svg">
+    <img src="web/public/brand/taskflow-logo.svg" alt="TaskFlow" height="56">
+  </picture>
+</h1>
 
 A task manager: projects with a three-column board (To do, In progress, Done), tags, priorities, due dates and comments.
 
@@ -13,7 +18,7 @@ A task manager: projects with a three-column board (To do, In progress, Done), t
 - **Done tasks timeout**: optionally, done tasks move to a hidden **Completed** column after a time you choose; "Show completed" brings it up, and dragging a task out revives it.
 - **Friends and chat**: send a friend request by email; once accepted, chat one to one. The sidebar lists your friends with their picture, the last message and an unread count, and messages, "Seen" and "typing…" show up live.
 - **Profile page**: change your name, profile picture, email and password, and set your preferences.
-- **Themes**: Mint, Ocean, Amber, Christmas, Gold, Burgundy and High contrast, each in a light and a dark version, plus a System mode that follows your device. Pick one from a carousel on the profile page; the colours fade over half a second, and your choice is saved to your account. You can also import theme files from other people, and export any theme to share it or as a starting point for your own.
+- **Themes**: Mint, Ocean, Amber, Christmas, Gold, Burgundy and High contrast, each in a light and a dark version, plus a System mode that follows your device. Pick one from a carousel on the profile page; the colours fade over half a second, and your choice is saved to your account. You can also import theme files from other people, and export any theme to share it or as a starting point for your own. The logo and the browser tab's icon take the theme's colours too.
 - Works on phones, tablets and desktops.
 
 ## Tech stack
@@ -40,9 +45,10 @@ TaskFlow/
 │   └── Taskflow.slnx
 ├── web/
 │   ├── Dockerfile           Builds the frontend and serves it with nginx (nginx.conf)
+│   ├── public/              Favicon, home-screen icons and web manifest; brand/ has the logo files
 │   └── src/
 │       ├── api/             Calls to the backend
-│       ├── components/      UI, layout, tasks, projects, profile, chat
+│       ├── components/      UI, layout, tasks, projects, profile, chat, brand (the logo)
 │       ├── hooks/           Shared state (projects, layout, reminders)
 │       ├── lib/             Helpers (auth, theme, dates, drag and drop)
 │       ├── pages/           Routes: sign in, sign up, home, project board, profile
