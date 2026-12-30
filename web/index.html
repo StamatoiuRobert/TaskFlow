@@ -2,7 +2,11 @@
 <html lang="en" class="light">
   <head>
     <meta charset="UTF-8" />
+    <!-- The app repaints this one in the current theme's colours (src/lib/favicon.ts) -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Home-screen icons, in the Mint colours: phones keep a copy, so they can't follow the theme -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TaskFlow</title>
     <!-- Paints the remembered theme before anything is drawn (no flash of the wrong colours).
