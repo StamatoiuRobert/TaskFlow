@@ -192,9 +192,13 @@ function Conversation({ userId }: { userId: number }) {
         {friend ? (
           <>
             <UserAvatar name={name} avatarUrl={friend.avatarUrl} />
-            <div className="flex min-w-0 flex-col leading-tight">
-              <span className="truncate font-semibold">{name}</span>
-              <span className="h-4 text-xs text-primary" aria-live="polite">{typing ? 'typing…' : ''}</span>
+            {/* "typing…" hangs under the name without taking space, so the name stays centred on the
+                avatar and nothing moves when it appears */}
+            <div className="relative min-w-0 leading-tight">
+              <span className="block truncate font-semibold">{name}</span>
+              <span className="absolute top-full left-0 text-xs whitespace-nowrap text-primary" aria-live="polite">
+                {typing ? 'typing…' : ''}
+              </span>
             </div>
           </>
         ) : !gone && (
