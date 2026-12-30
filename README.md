@@ -124,7 +124,7 @@ Open `http://localhost:8080` and create an account. To use another port, set `WE
 
 ## Deploying for free
 
-Three free services, one per part: [Neon](https://neon.tech) for the database, [Render](https://render.com) for the API (from `backend/Api/Dockerfile`), and [Vercel](https://vercel.com) for the frontend. Vercel can't run the API itself: it has no .NET runtime and doesn't keep the chat's WebSocket open.
+Two free services: [Neon](https://neon.tech) for the database, and [Render](https://render.com) for both the API (a Docker web service built from `backend/Api/Dockerfile`) and the frontend (a static site).
 
 1. **Database (Neon).** Create a project, then copy the connection string in its .NET format:
    `Host=…;Database=…;Username=…;Password=…;SSL Mode=Require`.
@@ -134,28 +134,31 @@ Three free services, one per part: [Neon](https://neon.tech) for the database, [
    dotnet ef database update --connection "<the Neon connection string>"
    ```
    Run this again whenever a new migration is added.
-3. **API (Render).** New → Web Service → your GitHub repo, with:
-   - Language: Docker. Dockerfile path: `backend/Api/Dockerfile`. Docker build context: `backend`.
-   - Instance type: Free.
+3. **API (Render web service).** New → Web Service → your GitHub repo, with:
+   - Branch: `main`. Language: Docker. Instance type: Free.
+   - Root directory: `backend` (case matters: Render builds on Linux). Dockerfile path: `Api/Dockerfile`. Docker build context: `.` (that is, `backend`, where the Dockerfile expects `dotnet-tools.json`). No Docker target: the last stage is the API.
    - Environment variables:
-     - `ConnectionStrings__Default`: the Neon connection string
+     - `ConnectionStrings__Default`: the Neon connection string, in the .NET format above (not the `postgresql://` URL), without quotes
      - `Jwt__Key`: a long random string (for example `node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"`)
      - `PORT`: `8080` (the port the API listens on in its container)
-     - `Cors__AllowedOrigins__0`: your Vercel address, once you have it (step 5)
+     - `Cors__AllowedOrigins__0`: the frontend's address, once you have it (step 5)
 
-   Your API is then at `https://<name>.onrender.com`.
-4. **Frontend (Vercel).** Add New → Project → your GitHub repo, with:
-   - Root directory: `web`. Framework preset: Vite.
-   - Environment variable `VITE_API_URL`: `https://<name>.onrender.com/api`
-5. **Connect them.** Copy the address Vercel gives you (`https://<project>.vercel.app`) into `Cors__AllowedOrigins__0` on Render, and save; Render restarts the API.
+   Your API is then at `https://<api-name>.onrender.com`. Its log should show `[startup] [info] Can connect to database`; if it says `Cannot connect`, check the connection string variable.
+4. **Frontend (Render static site).** New → Static Site → your GitHub repo, with:
+   - Branch: `main`. Root directory: `web`.
+   - Build command: `npm ci && npm run build`. Publish directory: `dist`.
+   - Environment variable `VITE_API_URL`: `https://<api-name>.onrender.com/api`
+   - After it's created, under **Redirects/Rewrites**, add a rule: source `/*`, destination `/index.html`, action **Rewrite**. Without it, reloading a page like `/projects/3` gives a 404.
+5. **Connect them.** Copy the static site's address (`https://<site-name>.onrender.com`, no trailing slash) into `Cors__AllowedOrigins__0` on the API's **Environment** page, then **Save and deploy**. Until then, the browser blocks the site's requests to the API.
 
-Every push to `main` then deploys both again. `web/vercel.json` sends every path to `index.html`, so reloading a page like `/projects/3` works.
+The new database is empty, so register a new account on the deployed site. Every push to `main` then deploys again: the API when `backend/` changes, the site when `web/` changes. Migrations are not applied automatically: run step 2 again before pushing a change that adds one.
 
 Limits of the free tiers:
-- Render's free API goes to sleep after about 15 minutes without requests, and the first request after that takes up to a minute while it wakes up. Chat connections drop while it sleeps and reconnect afterwards.
-- Neon's free database is small (a fraction of a GB), which is plenty for this app.
-- `VITE_API_URL` is built into the frontend, so after changing it, redeploy on Vercel.
-- Vercel's preview deployments (one per branch) get their own addresses, which the API's CORS setting doesn't allow; use the production address.
+- Render's free API goes to sleep after about 15 minutes without requests, and the first request after that takes up to a minute while it wakes up. Chat connections drop while it sleeps and reconnect afterwards. The static site doesn't sleep.
+- Neon's free database is small (a fraction of a GB), which is plenty for this app. It also pauses when idle, and wakes in a second or two.
+- `VITE_API_URL` is built into the frontend, so after changing it, redeploy the static site.
+
+The frontend can also go on [Vercel](https://vercel.com) instead (root directory `web`, the same `VITE_API_URL`): `web/vercel.json` does the job of the rewrite rule there. The API can't: Vercel has no .NET runtime and doesn't keep the chat's WebSocket open.
 
 ## Scripts
 
