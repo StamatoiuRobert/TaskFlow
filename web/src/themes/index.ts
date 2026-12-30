@@ -3,6 +3,7 @@ import ocean from "./ocean.json";
 import amber from "./amber.json";
 import christmas from "./christmas.json";
 import gold from "./gold.json";
+import burgundy from "./burgundy.json";
 import highContrast from "./high-contrast.json";
 
 /**
@@ -36,7 +37,7 @@ export type ThemeFile = {
 };
 
 /** In carousel order. */
-export const THEMES: ThemeFile[] = [mint, ocean, amber, christmas, gold, highContrast];
+export const THEMES: ThemeFile[] = [mint, ocean, amber, christmas, gold, burgundy, highContrast];
 
 export const DEFAULT_THEME_ID = "mint";
 
