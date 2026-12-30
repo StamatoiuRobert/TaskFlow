@@ -11,7 +11,7 @@ namespace Api.Controllers;
 [ApiController]
 [Route("api/auth")]
 [AllowAnonymous]
-public class AuthController(AppDatabaseContext db, TokenService tokens): ControllerBase
+public class AuthController(AppDatabaseContext db, TokenService tokens, EmailDomainChecker emailDomains): ControllerBase
 {
     [HttpPost("register")] // api/auth/register CreateNewUser
     public async Task<ActionResult<UserResponse>> CreateUser(CreateUserRequest req, CancellationToken ct)
@@ -19,6 +19,13 @@ public class AuthController(AppDatabaseContext db, TokenService tokens): Control
         var email = req.Email.Trim().ToLowerInvariant();
         if(await db.Users.AnyAsync(usr => usr.Email == email, ct))
             return Conflict("A user with this email already exists.");
+        if(!await emailDomains.CanReceiveMailAsync(email, ct))
+        {
+            // Under the Email key, so the sign-up form shows it on the email field
+            ModelState.AddModelError(nameof(req.Email),
+                $"{EmailDomainChecker.DomainOf(email)} doesn't receive email. Check for typos.");
+            return ValidationProblem(ModelState);
+        }
         var usr = req.ToEntity();
         db.Users.Add(usr);
         await db.SaveChangesAsync(ct);

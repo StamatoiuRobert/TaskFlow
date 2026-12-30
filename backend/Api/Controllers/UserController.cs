@@ -16,7 +16,7 @@ namespace Api.Controllers;
 [ApiController]
 [Route("/api/user")]
 [Authorize]
-public class UserController(AppDatabaseContext db): ControllerBase
+public class UserController(AppDatabaseContext db, EmailDomainChecker emailDomains): ControllerBase
 {
     private int CurrentUserId =>
         int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
@@ -200,6 +200,14 @@ public class UserController(AppDatabaseContext db): ControllerBase
             )
         )
             return Conflict("An account with this email already exists");
+        if( req.Email is not null &&
+            req.Email.Trim().ToLowerInvariant() != user.Email &&
+            !await emailDomains.CanReceiveMailAsync(req.Email, ct))
+        {
+            ModelState.AddModelError(nameof(req.Email),
+                $"{EmailDomainChecker.DomainOf(req.Email)} doesn't receive email. Check for typos.");
+            return ValidationProblem(ModelState);
+        }
         req.ApplyTo(user);
         await db.SaveChangesAsync(ct);
         return user.ToResponse();

@@ -2,6 +2,7 @@ using System.Text;
 using Api.Data;
 using Api.Hubs;
 using Api.Services;
+using DnsClient;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -21,6 +22,16 @@ public partial class Program
         // ── Controllers + own services ─────────────────────────────
         builder.Services.AddControllers();
         builder.Services.AddScoped<TokenService>();
+
+        // ── Email domain check at sign-up, see Services/EmailDomainChecker.cs ──
+        // One shared DNS client: it caches answers, and gives up quickly so sign-up isn't held up
+        builder.Services.AddSingleton<ILookupClient>(new LookupClient(new LookupClientOptions
+        {
+            Timeout = TimeSpan.FromSeconds(3),
+            Retries = 1,
+            UseCache = true,
+        }));
+        builder.Services.AddSingleton<EmailDomainChecker>();
 
         // ── Live chat (SignalR), see Hubs/ChatHub.cs ──────────────
         builder.Services.AddSignalR();
