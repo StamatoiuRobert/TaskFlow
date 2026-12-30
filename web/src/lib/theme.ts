@@ -128,6 +128,8 @@ function paint(theme: ThemeFile, resolved: Mode) {
     const root = document.documentElement;
     root.classList.toggle("dark", resolved === "dark");
     root.classList.toggle("light", resolved === "light");
+    // Native parts (scrollbars, form controls, autofill) and the browser itself follow this; see index.html
+    root.style.colorScheme = resolved;
     root.dataset.theme = theme.id;
     for (const [key, value] of Object.entries(theme[resolved])) {
         root.style.setProperty(`--${key}`, value);

@@ -8,6 +8,9 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- The app has its own light and dark modes. Saying so stops phone browsers in dark mode
+         (Samsung Internet, Chrome's "dark theme for websites") from darkening the light mode themselves -->
+    <meta name="color-scheme" content="light dark" />
     <title>TaskFlow</title>
     <!-- Paints the remembered theme before anything is drawn (no flash of the wrong colours).
          Same logic as src/lib/theme.ts: ?theme= in the URL wins for light/dark, then the cached choice
@@ -24,6 +27,7 @@
         if (mode !== "dark" && mode !== "light") return;
         root.classList.toggle("dark", mode === "dark");
         root.classList.toggle("light", mode === "light");
+        root.style.colorScheme = mode;
         if (prefs && prefs.themeId) root.dataset.theme = prefs.themeId;
         var colours = prefs && prefs[mode];
         if (colours) for (var key in colours) root.style.setProperty("--" + key, colours[key]);
