@@ -1,5 +1,6 @@
 using System.Text;
 using Api.Data;
+using Api.Hubs;
 using Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +21,9 @@ public partial class Program
         // ── Controllers + own services ─────────────────────────────
         builder.Services.AddControllers();
         builder.Services.AddScoped<TokenService>();
+
+        // ── Live chat (SignalR), see Hubs/ChatHub.cs ──────────────
+        builder.Services.AddSignalR();
 
         // ── OpenAPI document + Swagger UI (Development only, see pipeline) ──
         // Adds a "Bearer" scheme so Swagger UI shows an Authorize button for the JWT.
@@ -68,6 +72,19 @@ public partial class Program
                     ValidateIssuerSigningKey = true,
                     IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
                 };
+
+                // Browsers can't send an Authorization header on a WebSocket, so the chat hub's
+                // client passes the token as ?access_token=... instead (only accepted for the hubs)
+                options.Events = new JwtBearerEvents
+                {
+                    OnMessageReceived = context =>
+                    {
+                        var token = context.Request.Query["access_token"];
+                        if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments("/api/hubs"))
+                            context.Token = token;
+                        return Task.CompletedTask;
+                    },
+                };
             });
 
         builder.Services.AddAuthorization();
@@ -82,7 +99,8 @@ public partial class Program
             options.AddPolicy("Frontend", policy =>
                 policy.WithOrigins(allowedOrigins)
                       .AllowAnyHeader()    // Content-Type: application/json, Authorization: Bearer ...
-                      .AllowAnyMethod());  // GET, POST, PUT, PATCH, DELETE
+                      .AllowAnyMethod()    // GET, POST, PUT, PATCH, DELETE
+                      .AllowCredentials()); // the chat hub's connection (SignalR) sends credentials
         });
 
         var app = builder.Build();
@@ -122,6 +140,7 @@ public partial class Program
         app.UseAuthentication();   // token → User
         app.UseAuthorization();    // [Authorize] → 401 if no valid User
         app.MapControllers();
+        app.MapHub<ChatHub>("/api/hubs/chat");
 
         app.Run();
     }

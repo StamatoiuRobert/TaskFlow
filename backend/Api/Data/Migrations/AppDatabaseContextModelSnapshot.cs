@@ -16,7 +16,7 @@ partial class AppDatabaseContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228082505_RequiredTaskProjectId";
+    public override string LastMigrationId => "20261230090000_Chat";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -68,6 +68,103 @@ partial class AppDatabaseContextModelSnapshot : ModelSnapshot
                 b.ToTable("comments", t =>
                     {
                         t.HasCheckConstraint("ck_comment_text_not_empty", "length(trim(text)) > 0");
+                    });
+            });
+
+        modelBuilder.Entity("Api.Models.Friendship", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset?>("AcceptedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("accepted_at");
+
+                b.Property<int>("AddresseeId")
+                    .HasColumnType("integer")
+                    .HasColumnName("addressee_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<int>("RequesterId")
+                    .HasColumnType("integer")
+                    .HasColumnName("requester_id");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("status");
+
+                b.HasKey("Id")
+                    .HasName("pk_friendships");
+
+                b.HasIndex("AddresseeId")
+                    .HasDatabaseName("ix_friendships_addressee_id");
+
+                b.HasIndex("RequesterId", "AddresseeId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_friendships_requester_id_addressee_id");
+
+                b.ToTable("friendships", t =>
+                    {
+                        t.HasCheckConstraint("ck_friendship_not_self", "requester_id <> addressee_id");
+                    });
+            });
+
+        modelBuilder.Entity("Api.Models.Message", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at")
+                    .HasDefaultValueSql("now()");
+
+                b.Property<DateTimeOffset?>("ReadAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("read_at");
+
+                b.Property<int>("RecipientId")
+                    .HasColumnType("integer")
+                    .HasColumnName("recipient_id");
+
+                b.Property<int>("SenderId")
+                    .HasColumnType("integer")
+                    .HasColumnName("sender_id");
+
+                b.Property<string>("Text")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("text");
+
+                b.HasKey("Id")
+                    .HasName("pk_messages");
+
+                b.HasIndex("RecipientId", "ReadAt")
+                    .HasDatabaseName("ix_messages_recipient_id_read_at");
+
+                b.HasIndex("SenderId", "RecipientId", "Id")
+                    .HasDatabaseName("ix_messages_sender_id_recipient_id_id");
+
+                b.ToTable("messages", t =>
+                    {
+                        t.HasCheckConstraint("ck_message_text_not_empty", "length(trim(text)) > 0");
                     });
             });
 
@@ -323,6 +420,40 @@ partial class AppDatabaseContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_comments_tasks_task_item_id");
+            });
+
+        modelBuilder.Entity("Api.Models.Friendship", b =>
+            {
+                b.HasOne("Api.Models.User", null)
+                    .WithMany()
+                    .HasForeignKey("AddresseeId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_friendships_users_addressee_id");
+
+                b.HasOne("Api.Models.User", null)
+                    .WithMany()
+                    .HasForeignKey("RequesterId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_friendships_users_requester_id");
+            });
+
+        modelBuilder.Entity("Api.Models.Message", b =>
+            {
+                b.HasOne("Api.Models.User", null)
+                    .WithMany()
+                    .HasForeignKey("RecipientId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_messages_users_recipient_id");
+
+                b.HasOne("Api.Models.User", null)
+                    .WithMany()
+                    .HasForeignKey("SenderId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_messages_users_sender_id");
             });
 
         modelBuilder.Entity("Api.Models.Project", b =>

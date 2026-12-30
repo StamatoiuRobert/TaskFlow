@@ -11,6 +11,7 @@ A task manager: projects with a three-column board (To do, In progress, Done), t
 - **Tags** shared by everyone, each with its own colour. Create, rename and delete them, and filter the board (and search results) by several tags at once, matching any or all of them.
 - **Due dates**: cards show how long is left, turning yellow under a day and red under an hour. An hour before the deadline you get a reminder in the app and, if you allow it, a system notification.
 - **Done tasks timeout**: optionally, done tasks move to a hidden **Completed** column after a time you choose; "Show completed" brings it up, and dragging a task out revives it.
+- **Friends and chat**: send a friend request by email; once accepted, chat one to one. The sidebar lists your friends with their picture, the last message and an unread count, and messages, "Seen" and "typing…" show up live.
 - **Profile page**: change your name, profile picture and password, and set your preferences.
 - **Themes**: Mint, Ocean, Amber, Christmas, Gold and High contrast, each in a light and a dark version, plus a System mode that follows your device. Pick one from a carousel on the profile page; the colours fade over half a second, and your choice is saved to your account. You can also import theme files from other people, and export any theme to share it or as a starting point for your own.
 - Works on phones, tablets and desktops.
@@ -28,9 +29,10 @@ A task manager: projects with a three-column board (To do, In progress, Done), t
 TaskFlow/
 ├── backend/
 │   ├── Api/
-│   │   ├── Controllers/     API endpoints (auth, user, projects, tasks with their comments, tags)
+│   │   ├── Controllers/     API endpoints (auth, user, projects, tasks with their comments, tags, friends, chat)
 │   │   ├── Data/            DbContext, entity configurations, EF Core migrations
 │   │   ├── DTOs/            Request and response records, plus mappings
+│   │   ├── Hubs/            SignalR hub for live chat
 │   │   ├── Models/          Entities
 │   │   ├── Services/        JWT tokens, expired-task cleanup
 │   │   ├── Api.http         Example requests
@@ -40,7 +42,7 @@ TaskFlow/
 │   ├── Dockerfile           Builds the frontend and serves it with nginx (nginx.conf)
 │   └── src/
 │       ├── api/             Calls to the backend
-│       ├── components/      UI, layout, tasks, projects, profile
+│       ├── components/      UI, layout, tasks, projects, profile, chat
 │       ├── hooks/           Shared state (projects, layout, reminders)
 │       ├── lib/             Helpers (auth, theme, dates, drag and drop)
 │       ├── pages/           Routes: sign in, sign up, home, project board, profile
@@ -120,6 +122,41 @@ Open `http://localhost:8080` and create an account. To use another port, set `WE
 - After pulling changes, run `docker compose up --build` again to rebuild the images. New migrations are applied on the way up.
 - For day-to-day coding, `npm run dev` and `dotnet run` (above) are quicker, because they reload as you edit.
 
+## Deploying for free
+
+Three free services, one per part: [Neon](https://neon.tech) for the database, [Render](https://render.com) for the API (from `backend/Api/Dockerfile`), and [Vercel](https://vercel.com) for the frontend. Vercel can't run the API itself: it has no .NET runtime and doesn't keep the chat's WebSocket open.
+
+1. **Database (Neon).** Create a project, then copy the connection string in its .NET format:
+   `Host=…;Database=…;Username=…;Password=…;SSL Mode=Require`.
+2. **Tables.** From your machine, apply the migrations to that database:
+   ```bash
+   cd backend/Api
+   dotnet ef database update --connection "<the Neon connection string>"
+   ```
+   Run this again whenever a new migration is added.
+3. **API (Render).** New → Web Service → your GitHub repo, with:
+   - Language: Docker. Dockerfile path: `backend/Api/Dockerfile`. Docker build context: `backend`.
+   - Instance type: Free.
+   - Environment variables:
+     - `ConnectionStrings__Default`: the Neon connection string
+     - `Jwt__Key`: a long random string (for example `node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"`)
+     - `PORT`: `8080` (the port the API listens on in its container)
+     - `Cors__AllowedOrigins__0`: your Vercel address, once you have it (step 5)
+
+   Your API is then at `https://<name>.onrender.com`.
+4. **Frontend (Vercel).** Add New → Project → your GitHub repo, with:
+   - Root directory: `web`. Framework preset: Vite.
+   - Environment variable `VITE_API_URL`: `https://<name>.onrender.com/api`
+5. **Connect them.** Copy the address Vercel gives you (`https://<project>.vercel.app`) into `Cors__AllowedOrigins__0` on Render, and save; Render restarts the API.
+
+Every push to `main` then deploys both again. `web/vercel.json` sends every path to `index.html`, so reloading a page like `/projects/3` works.
+
+Limits of the free tiers:
+- Render's free API goes to sleep after about 15 minutes without requests, and the first request after that takes up to a minute while it wakes up. Chat connections drop while it sleeps and reconnect afterwards.
+- Neon's free database is small (a fraction of a GB), which is plenty for this app.
+- `VITE_API_URL` is built into the frontend, so after changing it, redeploy on Vercel.
+- Vercel's preview deployments (one per branch) get their own addresses, which the API's CORS setting doesn't allow; use the production address.
+
 ## Scripts
 
 | Where | Command | What it does |
@@ -164,5 +201,7 @@ All endpoints are under `/api` and, apart from sign-up and sign-in, need a `Auth
 | Projects | `GET`, `POST /projects`; `GET`, `PUT`, `DELETE /projects/{id}`; `GET /projects/{id}/tasks` (`?includeCompleted=true` for timed-out tasks too) |
 | Tasks | `GET /tasks?q=…&projectId=…` (search); `POST /tasks`; `GET`, `PUT`, `DELETE /tasks/{id}`; `PATCH /tasks/{id}/status`; `PATCH /tasks/{id}/project`; `GET /tasks/{id}/tags`; `POST`, `DELETE /tasks/{id}/tags/{tagId}`; `GET`, `POST /tasks/{id}/comments` |
 | Tags | `GET`, `POST /tags`; `PATCH`, `DELETE /tags/{id}` |
+| Friends | `GET /friends` (friends and requests); `POST /friends/requests` (by email); `POST /friends/requests/{id}/accept`; `DELETE /friends/requests/{id}` (decline or cancel); `DELETE /friends/{userId}` |
+| Chat | `GET /chats/{userId}/messages?before=…`; `POST /chats/{userId}/messages`; `POST /chats/{userId}/read`. Live events (new messages, "Seen", "typing…", friend changes) come through the SignalR hub at `/api/hubs/chat`, which takes the token as `?access_token=`. |
 
 See `backend/Api/Api.http` for example requests, or Swagger UI for the full list.

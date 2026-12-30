@@ -3,6 +3,7 @@ import AppLayout from '@/components/layout/AppLayout'
 import HomePage from '@/pages/HomePage'
 import ProjectPage from '@/pages/ProjectPage'
 import ProfilePage from '@/pages/ProfilePage'
+import ChatPage from '@/pages/ChatPage'
 import NotFoundPage from '@/pages/NotFoundPage'
 import SignInPage from '@/pages/SignInPage'
 import SignUpPage from '@/pages/SignUpPage'
@@ -25,6 +26,7 @@ export const router = createBrowserRouter([
       { index: true, element: <HomePage /> },
       { path: 'projects/:projectId', element: <ProjectPage /> },
       { path: 'profile', element: <ProfilePage /> },
+      { path: 'chat/:userId', element: <ChatPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
